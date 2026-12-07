@@ -8,6 +8,8 @@ Veletta is a Go CLI for running several Tilt projects on the same Mac. The comma
 
 Run `vlt llm` to print the agent guide bundled with your installed version. It covers project discovery, startup, worktree selection and running project checks. The source is [llm.txt](llm.txt).
 
+Use `vlt PROJECT --help` to see the actions and profile commands for a registered project. Run `vlt completion --help` for shell completion instructions.
+
 ## Dashboard
 
 The overview shows which projects are registered and whether their Tilt sockets are listening.
