@@ -137,12 +137,12 @@ func (r *projectRuntime) use(args []string) error {
 		return nil
 	}
 	if len(args) != 2 || args[1] == "" {
-		return errors.New("usage: satl PROJECT use [REPOSITORY PATH | REPOSITORY --default]")
+		return errors.New("usage: vlt PROJECT use [REPOSITORY PATH | REPOSITORY --default]")
 	}
 	name, target := args[0], args[1]
 	repo, ok := r.Repositories[name]
 	if !ok {
-		return fmt.Errorf("unknown repository %q (see satl %s use)", name, r.ID)
+		return fmt.Errorf("unknown repository %q (see vlt %s use)", name, r.ID)
 	}
 	before := s.Repositories[name]
 	if target == "--default" {

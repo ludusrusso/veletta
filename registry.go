@@ -132,7 +132,7 @@ func projectIndex(list []Project, id string) (int, error) {
 			return i, nil
 		}
 	}
-	return -1, fmt.Errorf("unknown project %q (see satl list)", id)
+	return -1, fmt.Errorf("unknown project %q (see vlt list)", id)
 }
 
 func validPort(n int) bool { return n > 0 && n <= 65535 }
@@ -141,7 +141,7 @@ func validate(p Project) error {
 		return errors.New("profile needs a DNS-label id, a DNS-label cluster and tiltPort between 1 and 65535")
 	}
 	if name := p.lifecycleOverride(); name != "" {
-		return fmt.Errorf("command %q is managed by satl and cannot be overridden", name)
+		return fmt.Errorf("command %q is managed by Veletta and cannot be overridden", name)
 	}
 	if p.Namespace != "" {
 		if len(p.Routes) > 0 {

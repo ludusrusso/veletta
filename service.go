@@ -52,7 +52,7 @@ func service(action string) error {
 		return err
 	case "install":
 	default:
-		return errors.New("usage: satl service install | uninstall")
+		return errors.New("usage: vlt service install | uninstall")
 	}
 	bin, err := os.Executable()
 	if err != nil {
@@ -79,11 +79,11 @@ func service(action string) error {
 `, serviceID, xmlString(bin), xmlString(os.Getenv("PATH")), xmlString(state), xmlString(filepath.Join(state, "dashboard.log")))
 	if previous, err := os.ReadFile(path); err == nil {
 		if string(previous) != plist {
-			return errors.New("launch agent has different settings; run satl service uninstall before reinstalling")
+			return errors.New("launch agent has different settings; run vlt service uninstall before reinstalling")
 		}
 	} else if errors.Is(err, os.ErrNotExist) {
 		if strings.Contains(bin, "/go-build") {
-			return errors.New("install the satl binary before installing the login service")
+			return errors.New("install the vlt binary before installing the login service")
 		}
 		if err = os.WriteFile(path, []byte(plist), 0600); err != nil {
 			return err

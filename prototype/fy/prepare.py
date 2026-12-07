@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare a SATL FY checkout from the tracked files in fy-local-stack."""
+"""Prepare a Veletta FY checkout from the tracked files in fy-local-stack."""
 
 import argparse
 import json
@@ -59,7 +59,7 @@ def adapt_tilt(text):
     text = remove_between(text, "GLOBAL_CONFIG = TILT_ARGS.get('config')", "def expand_home(")
     text = replace_once(text, "def expand_home(", "GLOBAL_CONFIG = 'satl-repositories.yaml'\n\n\ndef expand_home(")
     text = remove_between(text, "# A repository the config leaves out", "def load_stack(")
-    text = replace_once(text, "def load_stack(", """# Tilt watches the override file and reloads the build contexts when SATL switches checkouts.
+    text = replace_once(text, "def load_stack(", """# Tilt watches the override file and reloads the build contexts when Veletta switches checkouts.
 def load_repositories(path):
     overrides = (read_yaml(path, default={}) or {}).get('repositories') or {}
     return {
@@ -78,7 +78,7 @@ def load_stack(""")
     text = remove_between(text, "        elif mode == 'image':", "        else:")
     text = replace_once(
         text, """fail("%s: service '%s' has mode '%s'; want source or image" % (path, name, mode))""",
-        """fail("%s: service '%s' has mode '%s'; the SATL prototype requires source mode" % (path, name, mode))""",
+        """fail("%s: service '%s' has mode '%s'; the Veletta prototype requires source mode" % (path, name, mode))""",
     )
     text = replace_once(text, "    'k8s/namespace.yaml',\n", "")
     text = replace_once(text, "k8s_resource(new_name='namespace', objects=['fy:namespace'], labels=['datastores'])\n", "")
@@ -97,7 +97,7 @@ MOCKS_IP = str(local(
      '-o', 'jsonpath={.spec.clusterIP}'], quiet=True,
 )).strip()
 if not MOCKS_IP or MOCKS_IP == 'None':
-    fail('The FY mocks Service has no ClusterIP. Start the project through SATL.')
+    fail('The FY mocks Service has no ClusterIP. Start the project through Veletta.')
 
 MOCKS_HOSTS = str(local(
     ['bash', '-c', 'source scripts/mocks-hosts.sh; printf "%s\\\\n" "${MOCKS_PROVIDER_HOSTS[@]}"'],
@@ -181,20 +181,20 @@ def adapt_files(checkout):
         e2e.read_text(), 'cd "$root"', 'cd "$root"\n'
         'export FYLS_CONTEXT=kind-satl\n'
         'export FY_WWW_ORIGIN=http://127.0.0.1:23000\n'
-        'export FY_WWW_DIR="${SATL_REPO_WWW:-${FY_WWW_DIR:?run E2E through satl fy-proto e2e}}"',
+        'export FY_WWW_DIR="${SATL_REPO_WWW:-${FY_WWW_DIR:?run E2E through vlt fy-proto e2e}}"',
     )
     e2e.write_text(
         text.replace("# `fyls test` runs it after checking that the stack is ready, and sets FY_WWW_DIR to the www checkout in use\n"
                      "# and FYLS_CONTEXT to the Local Stack's context.",
-                     "# SATL supplies the selected www checkout through SATL_REPO_WWW.")
-            .replace("run 'fyls start --wait', then 'fyls status'", "start FY through SATL")
+                     "# Veletta supplies the selected www checkout through SATL_REPO_WWW.")
+            .replace("run 'fyls start --wait', then 'fyls status'", "start FY through Veletta")
             .replace("See 'fyls logs seed', or run 'fyls reset'.", "Check the seed resource in Tilt.")
     )
 
     companies_map = checkout / "e2e/tests/companies-map.spec.ts"
     companies_map.write_text(replace_once(
         companies_map.read_text(), "run the E2E Suite through fyls test",
-        "run the E2E Suite through satl fy-proto e2e",
+        "run the E2E Suite through vlt fy-proto e2e",
     ))
 
     seo = checkout / "e2e/tests/seo.spec.ts"

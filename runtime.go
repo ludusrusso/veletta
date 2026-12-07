@@ -69,7 +69,7 @@ func runProject(p Project, action string, args []string) error {
 	}
 	if p.Namespace != "" && action == "routes" {
 		if len(args) != 0 {
-			return errors.New("usage: satl PROJECT routes")
+			return errors.New("usage: vlt PROJECT routes")
 		}
 		routes, err := r.sharedRoutes()
 		if err != nil {

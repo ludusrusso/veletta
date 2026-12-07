@@ -70,7 +70,7 @@ func (r *projectRuntime) shared(action string, args []string) error {
 	}
 	owner, err := lookup()
 	if err != nil {
-		return fmt.Errorf("cannot inspect shared cluster (run satl setup): %w", err)
+		return fmt.Errorf("cannot inspect shared cluster (run vlt setup): %w", err)
 	}
 	if owner == "" && action == "start" {
 		if err = setupPlatform(r.Namespace); err != nil {

@@ -10,18 +10,18 @@ import (
 	"syscall"
 )
 
-const usage = `satl
+const usage = `vlt
 
-satl setup
-satl register CHECKOUT | PROFILE.yaml [CHECKOUT]
-satl list [--json]
-satl PROJECT start | stop | terminate --yes | status
-satl PROJECT use [REPOSITORY PATH | REPOSITORY --default]
-satl PROJECT COMMAND [ARGS...]
-satl PROJECT routes
-satl PROJECT route LABEL PORT (dedicated cluster)
-satl serve [127.0.0.1:PORT]
-satl service install | uninstall`
+vlt setup
+vlt register CHECKOUT | PROFILE.yaml [CHECKOUT]
+vlt list [--json]
+vlt PROJECT start | stop | terminate --yes | status
+vlt PROJECT use [REPOSITORY PATH | REPOSITORY --default]
+vlt PROJECT COMMAND [ARGS...]
+vlt PROJECT routes
+vlt PROJECT route LABEL PORT (dedicated cluster)
+vlt serve [127.0.0.1:PORT]
+vlt service install | uninstall`
 
 func cli(args []string) error {
 	if len(args) == 0 {
@@ -34,12 +34,12 @@ func cli(args []string) error {
 		return nil
 	case "setup":
 		if len(args) != 1 {
-			return errors.New("usage: satl setup")
+			return errors.New("usage: vlt setup")
 		}
 		return setupPlatform()
 	case "register":
 		if len(args) < 2 || len(args) > 3 {
-			return errors.New("usage: satl register CHECKOUT | PROFILE.yaml [CHECKOUT]")
+			return errors.New("usage: vlt register CHECKOUT | PROFILE.yaml [CHECKOUT]")
 		}
 		root := ""
 		if len(args) == 3 {
@@ -55,7 +55,7 @@ func cli(args []string) error {
 			return json.NewEncoder(os.Stdout).Encode(list)
 		}
 		if len(args) != 1 {
-			return errors.New("usage: satl list [--json]")
+			return errors.New("usage: vlt list [--json]")
 		}
 		for _, p := range list {
 			fmt.Printf("%s\t%s\n", p.ID, p.Root)
@@ -63,7 +63,7 @@ func cli(args []string) error {
 		return nil
 	case "serve":
 		if len(args) > 2 {
-			return errors.New("usage: satl serve [127.0.0.1:PORT]")
+			return errors.New("usage: vlt serve [127.0.0.1:PORT]")
 		}
 		addr := "127.0.0.1:17640"
 		if len(args) == 2 {
@@ -72,7 +72,7 @@ func cli(args []string) error {
 		return serveUI(addr)
 	case "service":
 		if len(args) != 2 {
-			return errors.New("usage: satl service install | uninstall")
+			return errors.New("usage: vlt service install | uninstall")
 		}
 		return service(args[1])
 	}
@@ -82,7 +82,7 @@ func cli(args []string) error {
 	id, action := args[0], args[1]
 	if action == "route" {
 		if len(args) != 4 {
-			return errors.New("usage: satl PROJECT route LABEL PORT")
+			return errors.New("usage: vlt PROJECT route LABEL PORT")
 		}
 		port, err := strconv.Atoi(args[3])
 		if err != nil {

@@ -11,7 +11,7 @@ context=kind-satl
 mkdir -p "$state"
 chmod 700 "$state"
 
-die() { echo "satl platform: $*" >&2; exit 1; }
+die() { echo "Veletta platform: $*" >&2; exit 1; }
 k() { kubectl --kubeconfig "$admin" --context "$context" "$@"; }
 case "$#:${1:-}" in
   0:) projects=(fy kannon) ;;
@@ -54,7 +54,7 @@ for project in "${projects[@]}"; do
   namespace="$(k get namespace "$project" --ignore-not-found \
     -o 'jsonpath={.metadata.name}/{.metadata.labels.satl\.local/project}')"
   [[ -z "$namespace" || "$namespace" == "$project/$project" ]] ||
-    die "existing namespace $project is not managed by satl"
+    die "existing namespace $project is not managed by Veletta"
   sed "s/PROJECT/$project/g" "$assets/project.yaml" | k apply -f -
   token=
   for ((attempt=0; attempt<30; attempt++)); do

@@ -2,7 +2,7 @@ package main
 
 import (
 	"bytes"
-	_ "embed"
+	"embed"
 	"errors"
 	"fmt"
 	"html/template"
@@ -23,6 +23,9 @@ var dashboardHTML string
 
 //go:embed ui/dashboard.css
 var dashboardCSS string
+
+//go:embed ui/brand/*.svg
+var brandAssets embed.FS
 
 type projectCard struct {
 	Project
@@ -56,6 +59,9 @@ func serveUI(addr string) error {
 	}
 	defer listener.Close()
 	var mux http.ServeMux
+	mux.HandleFunc("GET /brand/{asset}", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, brandAssets, "ui/brand/"+r.PathValue("asset"))
+	})
 	mux.HandleFunc("GET /dashboard.css", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 		fmt.Fprint(w, dashboardCSS)
@@ -152,7 +158,7 @@ func serveUI(addr string) error {
 				http.Error(w, "Invalid dashboard host.", http.StatusForbidden)
 				return
 			}
-			w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+			w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			w.Header().Set("Cache-Control", "no-store")
 			mux.ServeHTTP(w, r)

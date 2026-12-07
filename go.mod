@@ -1,4 +1,4 @@
-module stacked.localhost/satl
+module github.com/ludusrusso/veletta
 
 go 1.24
 

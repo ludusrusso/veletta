@@ -1,5 +1,5 @@
 if k8s_context() != 'kind-satl':
-    fail('Use satl kannon-proto start to select the shared local cluster')
+    fail('Use vlt kannon-proto start to select the shared local cluster')
 
 repositories = read_yaml('satl.yaml')['repositories']
 overrides = read_yaml('satl-repositories.yaml', default={}).get('repositories', {})

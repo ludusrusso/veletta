@@ -1,11 +1,11 @@
 :root {
-  color-scheme: dark;
-  --canvas:#111512;
-  --surface:#191f1a;
-  --rule:#364038;
-  --text:#edf1e9;
-  --muted:#a3afa3;
-  --accent:#c0ed90;
+  color-scheme: light;
+  --canvas:#f2fafa;
+  --surface:#fff;
+  --rule:#bfd4da;
+  --text:#102d46;
+  --muted:#486577;
+  --accent:#087e86;
   font-family:Inter,"Helvetica Neue",sans-serif;
   color:var(--text); background:var(--canvas)
 }
@@ -17,8 +17,8 @@ header {border-bottom:1px solid var(--rule)}
 .bar {min-height:72px;gap:40px}
 a {color:inherit;text-decoration:none}
 a:focus-visible,button:focus-visible,input:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
-.brand {font-weight:780;font-size:26px;letter-spacing:-.08em}
-.brand span,.routes a,.online {color:var(--accent)}
+.brand img {display:block}
+.routes a,.online {color:var(--accent)}
 nav {color:var(--muted);gap:14px;font-size:.88rem}
 nav strong {color:var(--text);font-weight:550}
 nav a:hover,.routes a:hover {text-decoration:underline}
@@ -54,9 +54,9 @@ small,label {color:var(--muted);font-size:.8rem}
 form {display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:12px}
 label {display:grid;gap:6px;flex:1}
 input {background:var(--surface);border:1px solid var(--rule);color:var(--text);border-radius:5px;width:100%;min-width:82px;height:38px;padding:8px}
-button {border:0;border-radius:5px;background:var(--accent);color:var(--canvas);font-weight:650;height:38px;padding:0 14px;cursor:pointer}
+button {border:0;border-radius:5px;background:#326ce5;color:white;font-weight:650;height:38px;padding:0 14px;cursor:pointer}
 .empty {padding-block:30px;border-top:1px solid var(--rule)}
-.error {color:#ffb6a4}
+.error {color:#a23221}
 @media(max-width:700px) {
   .frame {width:calc(100% - 32px)}
   .intro {margin:44px 0 28px}

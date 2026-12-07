@@ -2,11 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{with .Current}}{{.ID}} · {{end}}stack@localhost</title>
+  <title>{{with .Current}}{{.ID}} · {{end}}Veletta</title>
+  <link rel="icon" type="image/svg+xml" href="/brand/veletta-cerchio.svg">
   <link rel="stylesheet" href="/dashboard.css">
 </head>
 <body>
-<header><div class="frame bar"><a class="brand" href="/">stack<span>@</span>localhost</a><nav aria-label="Main"><a href="/">Projects</a>{{with .Current}}<span aria-hidden="true">/</span><strong>{{.ID}}</strong>{{end}}</nav></div></header>
+<header><div class="frame bar"><a class="brand" href="/"><img src="/brand/veletta-marchio.svg" width="148" height="47" alt="Veletta"></a><nav aria-label="Main"><a href="/">Projects</a>{{with .Current}}<span aria-hidden="true">/</span><strong>{{.ID}}</strong>{{end}}</nav></div></header>
 <main class="frame">
 {{with .Current}}
   <div class="intro"><h1>{{.ID}}</h1><p class="project-path">{{.Root}}</p></div>
@@ -24,12 +25,12 @@
       <label>Local port<input name="port" type="number" placeholder="8080" min="1" max="65535" required></label>
       <button type="submit">Add route</button>
     </form>{{end}}
-  </section><section><h2>CLI commands</h2><ul class="commands">{{range $.Actions}}<li><code>satl {{$.Current.ID}} {{.}}</code></li>{{end}}</ul></section></div>
+  </section><section><h2>CLI commands</h2><ul class="commands">{{range $.Actions}}<li><code>vlt {{$.Current.ID}} {{.}}</code></li>{{end}}</ul></section></div>
 {{else}}
   <div class="intro"><h1>Local projects</h1><p>{{len .Projects}} registered {{if eq (len .Projects) 1}}environment{{else}}environments{{end}}</p></div>
   {{if .Projects}}<div class="list"><div class="row heading" aria-hidden="true"><span>Project</span><span>Kind cluster</span><span>Tilt socket</span><span></span></div>
   {{range .Projects}}<a href="/projects/{{.ID}}" class="row item"><div class="identity"><b>{{.ID}}</b><code>{{.Root}}</code></div><code class="cluster">{{if .Cluster}}{{.Cluster}}{{else}}—{{end}}</code>{{template "signal" .}}<span class="arrow" aria-hidden="true">↗</span></a>{{end}}</div>
-  {{else}}<section class="empty"><h2>Register your first project</h2><p>Use <code>satl register PROFILE.json</code> from your terminal. Registered environments appear here.</p></section>{{end}}
+  {{else}}<section class="empty"><h2>Register your first project</h2><p>Use <code>vlt register PROFILE.json</code> from your terminal. Registered environments appear here.</p></section>{{end}}
 {{end}}
 </main>
 </body></html>
