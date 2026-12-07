@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"go.yaml.in/yaml/v3"
 	"io"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
-	"strings"
 	"syscall"
 )
 
@@ -136,6 +136,17 @@ func projectIndex(list []Project, id string) (int, error) {
 }
 
 func validPort(n int) bool { return n > 0 && n <= 65535 }
+
+func (p Project) tiltHost() string { return "tilt." + p.ID + ".localhost" }
+
+// Keep the generated alias out of the user's saved routes.
+func (p Project) nativeRoutes() map[string]int {
+	routes := map[string]int{}
+	maps.Copy(routes, p.Routes)
+	routes[p.tiltHost()] = p.TiltPort
+	return routes
+}
+
 func validate(p Project) error {
 	if !labelPattern.MatchString(p.ID) || !labelPattern.MatchString(p.Cluster) || !validPort(p.TiltPort) {
 		return errors.New("profile needs a DNS-label id, a DNS-label cluster and tiltPort between 1 and 65535")
@@ -143,15 +154,15 @@ func validate(p Project) error {
 	if name := p.lifecycleOverride(); name != "" {
 		return fmt.Errorf("command %q is managed by Veletta and cannot be overridden", name)
 	}
+	if p.TiltHostname != "" && p.TiltHostname != p.tiltHost() {
+		return fmt.Errorf("Tilt hostname is derived from the project id: %s", p.tiltHost())
+	}
 	if p.Namespace != "" {
 		if len(p.Routes) > 0 {
 			return errors.New("shared project routes are discovered from Kubernetes HTTPRoutes")
 		}
-		if p.TiltHostname != "" {
-			prefix, ok := strings.CutSuffix(p.TiltHostname, "."+p.Namespace+".localhost")
-			if !ok || !labelPattern.MatchString(prefix) {
-				return fmt.Errorf("invalid Tilt hostname %q", p.TiltHostname)
-			}
+		if p.Namespace != p.ID {
+			return errors.New("shared namespace must match the project id")
 		}
 		if p.Cluster != "veletta" || !labelPattern.MatchString(p.Namespace) || p.KindConfig != "" || len(p.ReadyResources) == 0 {
 			return errors.New("shared profiles require cluster veletta, a namespace and readyResources")
@@ -177,21 +188,13 @@ func validate(p Project) error {
 	}
 	for name, raw := range p.Links {
 		u, err := url.Parse(raw)
-		if err != nil || name == "" || u.Scheme != "https" || !strings.HasSuffix(u.Hostname(), ".localhost") || u.User != nil {
+		if err != nil || name == "" || u.Scheme != "https" || !isConcreteHostname(u.Hostname()) || projectListener(p.ID, u.Hostname()) == "" || u.User != nil {
 			return fmt.Errorf("invalid local HTTPS link %q", raw)
 		}
 	}
 	for host, port := range p.Routes {
-		if p.Namespace != "" && host != p.Namespace+".localhost" && !strings.HasSuffix(host, "."+p.Namespace+".localhost") {
-			return fmt.Errorf("route %s is outside project namespace %s", host, p.Namespace)
-		}
-		if !strings.HasSuffix(host, ".localhost") || !validPort(port) || len(host) > 253 {
-			return fmt.Errorf("invalid HTTPS route %q", host)
-		}
-		for _, label := range strings.Split(host, ".") {
-			if !labelPattern.MatchString(label) {
-				return fmt.Errorf("invalid host %q", host)
-			}
+		if projectListener(p.ID, host) == "" || !isConcreteHostname(host) || !validPort(port) || host == p.tiltHost() {
+			return fmt.Errorf("invalid HTTPS route %q for project %s", host, p.ID)
 		}
 	}
 	if err := validateRepositories(p); err != nil {
@@ -234,6 +237,12 @@ func register(path, checkout string) error {
 	}
 	if dec.Decode(new(any)) != io.EOF {
 		return errors.New("unexpected data after project profile")
+	}
+	if p.Cluster == "" {
+		p.Cluster = "veletta"
+	}
+	if p.Cluster == "veletta" && p.Namespace == "" {
+		p.Namespace = p.ID
 	}
 	if checkout != "" {
 		p.Root = checkout
@@ -313,6 +322,9 @@ func addRoute(id, label string, port int) error {
 			}
 			if list[i].Namespace != "" {
 				return errors.New("add an HTTPRoute to the project namespace; Envoy manages routing")
+			}
+			if label == "tilt" {
+				return errors.New("the tilt subdomain is reserved for the Tilt UI")
 			}
 			host := label + "." + id + ".localhost"
 			for _, existing := range list {

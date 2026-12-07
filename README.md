@@ -56,7 +56,13 @@ vlt fy e2e
 vlt kannon smoke
 ```
 
-Each checkout has its profile in `veletta.yaml`. Public hostnames and backends are declared in the `HTTPRoute` resources of the project namespace. `vlt PROJECT routes` lists the URLs. While the stack runs, the dashboard service updates the Portless aliases from the routes the Gateway has accepted. The Tilt UI listens on the host and can get its own hostname through `tiltHostname`.
+Each checkout has its profile in `veletta.yaml`. Public hostnames and backends are declared in the `HTTPRoute` resources of the project namespace. `vlt PROJECT routes` lists the URLs. While the stack runs, the dashboard service updates the Portless aliases from the routes the Gateway has accepted. Veletta publishes Tilt at `https://tilt.<id>.localhost`. The project owns `<id>.localhost` and its subdomains. Shared profiles default to cluster `veletta`, namespace `<id>` and the directory containing the profile. For example, RedCarbon needs only these settings to identify the stack and wait for its workloads:
+
+```yaml
+id: redcarbon
+tiltPort: 11350
+readyResources: [postgres, console, gateway]
+```
 
 Both `prepare` scripts create new directories. Once the projects are registered, use their `vlt` commands directly. FY uses its usual development URLs, so stop the original FY stack before starting it. Kannon uses separate aliases, such as `https://console-proto.kannon.localhost`, so it can run alongside the old stack.
 

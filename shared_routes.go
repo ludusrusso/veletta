@@ -72,18 +72,11 @@ func (route sharedHTTPRoute) acceptedListeners() []string {
 }
 
 func projectListener(namespace, host string) string {
-	switch namespace {
-	case "fy", "redcarbon":
-		if host == namespace+".localhost" {
-			return namespace
-		}
-		if strings.HasSuffix(host, "."+namespace+".localhost") {
-			return namespace+"-sub"
-		}
-	case "kannon":
-		if strings.HasSuffix(host, ".kannon.localhost") {
-			return "kannon-sub"
-		}
+	if host == namespace+".localhost" {
+		return namespace
+	}
+	if strings.HasSuffix(host, "."+namespace+".localhost") {
+		return namespace + "-sub"
 	}
 	return ""
 }
@@ -110,11 +103,11 @@ func discoverSharedRoutes(project Project, parsed []sharedHTTPRoute) (map[string
 		}
 		listeners := route.acceptedListeners()
 		for _, host := range route.Spec.Hostnames {
-			listener := projectListener(project.Namespace, host)
+			listener := projectListener(project.ID, host)
 			if listener == "" || (!slices.Contains(listeners, listener) && !slices.Contains(listeners, "")) {
 				continue
 			}
-			if host == "*."+project.Namespace+".localhost" {
+			if host == "*."+project.ID+".localhost" {
 				wildcard = host
 				continue
 			}
@@ -129,16 +122,11 @@ func discoverSharedRoutes(project Project, parsed []sharedHTTPRoute) (map[string
 	if wildcard != "" && routes[strings.TrimPrefix(wildcard, "*.")] == 0 {
 		problems = append(problems, fmt.Errorf("hostname %q needs a concrete hostname for Portless", wildcard))
 	}
-	if host := project.TiltHostname; host != "" {
-		switch {
-		case projectListener(project.Namespace, host) == "" || !isConcreteHostname(host):
-			problems = append(problems, fmt.Errorf("Tilt hostname %q is outside the concrete hostnames for %s", host, project.Namespace))
-		case routes[host] != 0:
-			problems = append(problems, fmt.Errorf("Tilt hostname %q is also used by an HTTPRoute", host))
-		default:
-			routes[host] = project.TiltPort
-		}
+	host := project.tiltHost()
+	if routes[host] != 0 {
+		problems = append(problems, fmt.Errorf("Tilt hostname %q is also used by an HTTPRoute", host))
 	}
+	routes[host] = project.TiltPort
 	return routes, errors.Join(problems...)
 }
 

@@ -95,7 +95,9 @@ func serveUI(addr string) error {
 				}
 			}
 			if id != "" {
-				if p.Namespace != "" {
+				if p.Namespace == "" {
+					card.Routes = p.nativeRoutes()
+				} else {
 					rt, e := runtimeFor(p)
 					if e == nil && card.TiltOnline {
 						card.Routes, e = rt.sharedRoutes()

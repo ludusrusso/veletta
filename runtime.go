@@ -103,7 +103,7 @@ func runProject(p Project, action string, args []string) error {
 	}
 	switch action {
 	case "start":
-		for host, port := range p.Routes {
+		for host, port := range p.nativeRoutes() {
 			if err = r.route(host, port); err != nil {
 				return err
 			}

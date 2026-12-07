@@ -1,9 +1,5 @@
 id: kannon
-root: .
-cluster: veletta
-namespace: kannon
 tiltPort: 11451
-tiltHostname: tilt-proto.kannon.localhost
 readyResources: [db, nats, core, console]
 repositories:
   kannon:

@@ -37,7 +37,9 @@ default. SATL_HOME overrides the state directory.
 
 FY, Kannon and RedCarbon share the veletta Kind cluster in separate namespaces.
 "vlt setup" provisions this shared platform. Dedicated-cluster profiles
-declare their own cluster and Tilt port. See examples/native in the source
+declare their own cluster and Tilt port. Shared profiles default to cluster
+veletta and namespace PROJECT. Tilt uses https://tilt.PROJECT.localhost.
+Application routes and dashboard links use PROJECT.localhost or its subdomains. See examples/native in the source
 tree for a minimal profile, Tiltfile and end-to-end command.
 
 Use "vlt PROJECT routes" to list published URLs. On a shared stack, declare

@@ -63,6 +63,15 @@ spec:
           from: Selector
           selector:
             matchLabels: { kubernetes.io/metadata.name: fy }
+    - name: kannon
+      protocol: HTTP
+      port: 80
+      hostname: kannon.localhost
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels: { kubernetes.io/metadata.name: kannon }
     - name: kannon-sub
       protocol: HTTP
       port: 80

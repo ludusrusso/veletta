@@ -10,7 +10,7 @@ vlt kannon start
 vlt kannon smoke
 ```
 
-Open [the console](https://console-proto.kannon.localhost) and sign in as `dev@kannon.test` with `local-dev-password`. The smoke command checks the seeded Domain through [the REST API](https://api-proto.kannon.localhost) and signs in through the console. View build and deployment logs in [Tilt](https://tilt-proto.kannon.localhost).
+Open [the console](https://console-proto.kannon.localhost) and sign in as `dev@kannon.test` with `local-dev-password`. The smoke command checks the seeded Domain through [the REST API](https://api-proto.kannon.localhost) and signs in through the console. View build and deployment logs in [Tilt](https://tilt.kannon.localhost).
 
 Tilt builds directly from the selected checkouts and watches local changes. The console and its seed image use the same UI checkout. Select a worktree or return to the prepared default while the stack is running.
 

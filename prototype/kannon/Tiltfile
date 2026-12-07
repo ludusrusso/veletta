@@ -54,5 +54,12 @@ k8s_yaml(encode_yaml(config_map('core-config', 'kannon.yaml', core + '/examples/
 k8s_yaml(encode_yaml(config_map('console-seed', 'seed-domain.mjs', 'seed-domain.mjs')))
 k8s_yaml('stack.yaml')
 k8s_yaml('routes.yaml')
-k8s_resource('core', resource_deps=['db', 'nats'])
-k8s_resource('console', resource_deps=['core'])
+k8s_resource('db', labels=['infrastructure'])
+k8s_resource('nats', labels=['infrastructure'])
+k8s_resource(new_name='uncategorized', labels=['infrastructure'], objects=[
+    'pgdata:persistentvolumeclaim', 'natsdata:persistentvolumeclaim', 'core-config:configmap',
+    'console-seed:configmap', 'console-env:configmap', 'stack-auth:secret',
+    'console:httproute', 'api:httproute',
+])
+k8s_resource('core', labels=['application'], resource_deps=['db', 'nats'])
+k8s_resource('console', labels=['application'], resource_deps=['core'])

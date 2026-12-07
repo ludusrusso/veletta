@@ -48,14 +48,16 @@ func TestSharedProfilesRequireUniqueNamespaceAndPort(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i, tc := range []struct {
-		namespace string
-		port      int
-		ok        bool
+		id, namespace string
+		port          int
+		ok            bool
 	}{
-		{"fy", 11351, true}, {"kannon", 11451, true}, {"fy", 11352, false}, {"another", 11451, false}, {"", 11500, false},
+		{"fy", "fy", 11351, true}, {"kannon", "kannon", 11451, true},
+		{"duplicate", "fy", 11352, false}, {"another", "another", 11451, false},
+		{"sample", "", 11500, true},
 	} {
 		file := filepath.Join(dir, "profile.json")
-		profile := fmt.Sprintf(`{"id":"proto-%d","cluster":"veletta","namespace":%q,"tiltPort":%d,"readyResources":["api"]}`, i, tc.namespace, tc.port)
+		profile := fmt.Sprintf(`{"id":%q,"cluster":"veletta","namespace":%q,"tiltPort":%d,"readyResources":["api"]}`, tc.id, tc.namespace, tc.port)
 		if err := os.WriteFile(file, []byte(profile), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -71,7 +73,7 @@ func TestRegisterYAMLCheckout(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "Tiltfile"), nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	profile := []byte("id: sample\nnamespace: fy\ncluster: veletta\ntiltPort: 11351\nreadyResources: [api]\n")
+	profile := []byte("id: sample\ntiltPort: 11351\nreadyResources: [api]\n")
 	path := filepath.Join(dir, "veletta.yaml")
 	if err := os.WriteFile(path, profile, 0600); err != nil {
 		t.Fatal(err)
@@ -80,10 +82,10 @@ func TestRegisterYAMLCheckout(t *testing.T) {
 		t.Fatal(err)
 	}
 	list, err := activeProjects()
-	if err != nil || len(list) != 1 || list[0].Root != dir {
+	if err != nil || len(list) != 1 || list[0].Root != dir || list[0].Namespace != "sample" || list[0].Cluster != "veletta" {
 		t.Fatalf("registered checkouts: %v, %v", list, err)
 	}
-	for _, invalid := range []string{"routes: {api.fy.localhost: 3000}\n", "readyResource: [api]\n", "---\nid: another\n"} {
+	for _, invalid := range []string{"routes: {api.fy.localhost: 3000}\n", "links: {site: https://othersample.localhost}\n", "tiltHostname: custom.sample.localhost\n", "readyResource: [api]\n", "---\nid: another\n"} {
 		if err := os.WriteFile(path, append(profile, invalid...), 0600); err != nil {
 			t.Fatal(err)
 		}

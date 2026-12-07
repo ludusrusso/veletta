@@ -35,7 +35,7 @@ func parseSharedRoute(t *testing.T, parent string, hosts ...string) sharedHTTPRo
 }
 
 func TestDiscoverSharedRoutes(t *testing.T) {
-	project := Project{Namespace: "fy", TiltHostname: "tilt.fy.localhost", TiltPort: 10410}
+	project := Project{ID: "fy", Namespace: "fy", TiltPort: 10410}
 	route := parseSharedRoute(t, acceptedParent,
 		"mocks.fy.localhost", "fy.localhost", "badfy.localhost",
 		"api.kannon.localhost", "*.fy.localhost")
@@ -76,8 +76,8 @@ func TestSharedRoutesRequireCurrentAcceptedAndResolvedParent(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			route := parseSharedRoute(t, test.parent, "api.fy.localhost")
-			routes, err := discoverSharedRoutes(Project{Namespace: "fy"}, []sharedHTTPRoute{route})
-			if err != nil || len(routes) != 0 {
+			routes, err := discoverSharedRoutes(Project{ID: "fy", Namespace: "fy", TiltPort: 10410}, []sharedHTTPRoute{route})
+			if err != nil || len(routes) != 1 || routes["tilt.fy.localhost"] != 10410 {
 				t.Fatalf("routes = %v, error = %v", routes, err)
 			}
 		})

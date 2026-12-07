@@ -1,7 +1,4 @@
 id: fy
-root: .
-cluster: veletta
-namespace: fy
 tiltPort: 11351
 links:
   site: https://fy.localhost

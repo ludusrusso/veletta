@@ -135,6 +135,13 @@ def with_mock_host_aliases(path, name):
         text, "labels=['www'], links=links, resource_deps=['mocks', 'seed'])",
         "labels=['www'], links=links, resource_deps=['mocks', 'seed'], port_forwards=['23000:3000'])",
     )
+    for group, labels in {
+        "infrastructure": ["datastores", "gateway", "mocks"],
+        "application": ["fy-server", "www"],
+        "tasks": ["seed"],
+    }.items():
+        for label in labels:
+            text = text.replace(f"labels=['{label}']", f"labels=['{group}']")
     return text
 
 
