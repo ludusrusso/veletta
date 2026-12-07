@@ -44,6 +44,10 @@ func TestDiscoverSharedRoutes(t *testing.T) {
 	outsider.Metadata.Namespace = "kannon"
 
 	routes, err := discoverSharedRoutes(project, []sharedHTTPRoute{route, apex, outsider})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = discoverSharedRoutes(project, []sharedHTTPRoute{route})
 	if err == nil || !strings.Contains(err.Error(), `"*.fy.localhost" needs a concrete hostname`) {
 		t.Fatalf("expected wildcard diagnostic, got %v", err)
 	}

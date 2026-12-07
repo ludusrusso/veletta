@@ -35,7 +35,7 @@ Register a trusted checkout containing veletta.yaml and a Tiltfile with
 "vlt register PROFILE.yaml CHECKOUT". The registry lives in ~/.satl by
 default. SATL_HOME overrides the state directory.
 
-FY and Kannon share the veletta Kind cluster in separate namespaces.
+FY, Kannon and RedCarbon share the veletta Kind cluster in separate namespaces.
 "vlt setup" provisions this shared platform. Dedicated-cluster profiles
 declare their own cluster and Tilt port. See examples/native in the source
 tree for a minimal profile, Tiltfile and end-to-end command.

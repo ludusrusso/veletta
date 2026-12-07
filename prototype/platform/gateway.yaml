@@ -72,6 +72,24 @@ spec:
           from: Selector
           selector:
             matchLabels: { kubernetes.io/metadata.name: kannon }
+    - name: redcarbon
+      protocol: HTTP
+      port: 80
+      hostname: redcarbon.localhost
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels: { kubernetes.io/metadata.name: redcarbon }
+    - name: redcarbon-sub
+      protocol: HTTP
+      port: 80
+      hostname: "*.redcarbon.localhost"
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels: { kubernetes.io/metadata.name: redcarbon }
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: ClientTrafficPolicy
@@ -97,5 +115,5 @@ rules:
     verbs: [get, list, watch]
   - apiGroups: [""]
     resources: [namespaces]
-    resourceNames: [fy, kannon, kube-public, kube-system]
+    resourceNames: [fy, kannon, redcarbon, kube-public, kube-system]
     verbs: [get]

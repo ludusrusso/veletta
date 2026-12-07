@@ -73,12 +73,12 @@ func (route sharedHTTPRoute) acceptedListeners() []string {
 
 func projectListener(namespace, host string) string {
 	switch namespace {
-	case "fy":
-		if host == "fy.localhost" {
-			return "fy"
+	case "fy", "redcarbon":
+		if host == namespace+".localhost" {
+			return namespace
 		}
-		if strings.HasSuffix(host, ".fy.localhost") {
-			return "fy-sub"
+		if strings.HasSuffix(host, "."+namespace+".localhost") {
+			return namespace+"-sub"
 		}
 	case "kannon":
 		if strings.HasSuffix(host, ".kannon.localhost") {
@@ -103,6 +103,7 @@ func isConcreteHostname(host string) bool {
 func discoverSharedRoutes(project Project, parsed []sharedHTTPRoute) (map[string]int, error) {
 	routes := make(map[string]int)
 	var problems []error
+	var wildcard string
 	for _, route := range parsed {
 		if route.Metadata.Namespace != project.Namespace {
 			continue
@@ -113,12 +114,20 @@ func discoverSharedRoutes(project Project, parsed []sharedHTTPRoute) (map[string
 			if listener == "" || (!slices.Contains(listeners, listener) && !slices.Contains(listeners, "")) {
 				continue
 			}
+			if host == "*."+project.Namespace+".localhost" {
+				wildcard = host
+				continue
+			}
 			if !isConcreteHostname(host) {
 				problems = append(problems, fmt.Errorf("HTTPRoute %s/%s hostname %q needs a concrete hostname for Portless", project.Namespace, route.Metadata.Name, host))
 				continue
 			}
 			routes[host] = sharedGatewayPort
 		}
+	}
+	// Portless forwards subdomains through an alias on the parent domain.
+	if wildcard != "" && routes[strings.TrimPrefix(wildcard, "*.")] == 0 {
+		problems = append(problems, fmt.Errorf("hostname %q needs a concrete hostname for Portless", wildcard))
 	}
 	if host := project.TiltHostname; host != "" {
 		switch {

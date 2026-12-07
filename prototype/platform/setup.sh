@@ -14,9 +14,9 @@ chmod 700 "$state"
 die() { echo "Veletta platform: $*" >&2; exit 1; }
 k() { kubectl --kubeconfig "$admin" --context "$context" "$@"; }
 case "$#:${1:-}" in
-  0:) projects=(fy kannon) ;;
-  1:fy|1:kannon) projects=("$1") ;;
-  *) die "usage: $0 [fy|kannon]" ;;
+  0:) projects=(fy kannon redcarbon) ;;
+  1:fy|1:kannon|1:redcarbon) projects=("$1") ;;
+  *) die "usage: $0 [fy|kannon|redcarbon]" ;;
 esac
 
 
