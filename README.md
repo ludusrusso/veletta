@@ -12,16 +12,47 @@ satl service install
 
 Serve Go 1.24 o successivo. Il Makefile installa in `~/.local/bin`, che deve essere nel PATH. Il servizio launchd dell'utente apre la dashboard su http://127.0.0.1:17640 e riparte al login. Per chiuderlo e rimuoverlo dal login usa `satl service uninstall`. In alternativa `satl serve 127.0.0.1:17641` lo avvia in primo piano.
 
-## Registrare un progetto
+## Prototipo condiviso per FY e Kannon
 
-Per FY, RedCarbon e Kannon vedi [i profili e le loro differenze](examples/README.md). La CLI legge il JSON alla registrazione. Il checkout deve contenere un Tiltfile. Il percorso `root` è relativo al profilo, oppure passa un percorso esplicito come secondo argomento di `register`. Il registro e lo stato privato sono in `~/.satl`; imposta `SATL_HOME` per isolarli.
+Il comando `satl setup` prepara il cluster kind `satl` sul Mac, con Envoy Gateway e due namespace, `fy` e `kannon`. Richiede Docker, kind, kubectl, Tilt, Portless e il proxy HTTPS locale già configurato. La prima installazione scarica il controller Envoy verificandone il checksum. Il traffico segue questo percorso:
+
+```text
+browser → Portless HTTPS → 127.0.0.1:18180 → Envoy → HTTPRoute → Service
+```
+
+Dalla radice della repo, su un Mac con i checkout originali:
+
+```sh
+make install
+satl setup
+prototype/fy/prepare.py ~/develop/fy/fy-local-stack ~/develop/fy/fy-satl
+prototype/kannon/prepare ~/develop/kannon/k-home/local-stack ~/develop/kannon/kannon-satl
+satl register ~/develop/fy/fy-satl
+satl register ~/develop/kannon/kannon-satl
+satl fy-proto start
+satl kannon-proto start
+satl fy-proto e2e
+satl kannon-proto smoke
+```
+
+Il profilo di ogni checkout è `satl.yaml`. Gli hostname pubblici e i backend sono dichiarati nelle `HTTPRoute` del namespace. `satl PROJECT routes` elenca gli URL. Durante lo sviluppo il servizio dashboard aggiorna gli alias Portless dalle route accettate dal Gateway. La UI Tilt gira sul Mac e può avere un hostname dedicato tramite `tiltHostname`.
+
+I due `prepare` creano nuove directory. Su un Mac già configurato bastano i comandi dei progetti registrati. FY usa gli URL di sviluppo abituali, quindi va avviato con lo stack FY originale spento. Kannon usa alias distinti, tra cui `https://console-proto.kannon.localhost`, per consentire l'uso simultaneo del vecchio stack.
+
+`start` attende le risorse Tilt dichiarate nel profilo. `status --json` riporta le risorse ancora in attesa. `stop` ferma Tilt e porta a zero le repliche dei Deployment e StatefulSet del progetto, conservando PVC e numero di repliche per il riavvio. `terminate --yes` cancella il namespace e i relativi dati. Il successivo start ricrea il namespace. La dashboard resta su http://127.0.0.1:17640.
+
+I processi Tilt usano kubeconfig distinti. Le NetworkPolicy permettono traffico fra pod dello stesso progetto, accesso al DNS e ingresso dal gateway. Le route applicative appartengono al namespace del progetto. Ogni listener Envoy accetta route dal namespace assegnato. Gli script Tilt girano come utente macOS e richiedono checkout fidati. In questa versione il bootstrap prevede esplicitamente FY e Kannon.
+
+## Registrare un progetto con cluster dedicato
+
+Per FY, RedCarbon e Kannon vedi [i profili e le loro differenze](examples/README.md). La CLI legge il profilo YAML alla registrazione. I profili JSON esistenti restano compatibili. Il checkout deve contenere un Tiltfile. Il percorso `root` è relativo al profilo, oppure passa un percorso esplicito come secondo argomento di `register`. Il registro e lo stato privato sono in `~/.satl`; imposta `SATL_HOME` per isolarli.
 
 Per fornire a Kind porte esposte, mount o una topologia personalizzata, indica nel profilo un file `kindConfig` relativo al checkout.
 
 Un nuovo progetto usa il ciclo di vita incluso e può aggiungere comandi passando l'eseguibile e i suoi argomenti. L'esecuzione parte dalla radice del checkout. Ogni progetto deve avere un cluster e una porta Tilt distinti. Un esempio completo si trova in [examples/native](examples/native).
 
 ```sh
-satl register examples/native/satl.json
+satl register examples/native
 satl demo start
 satl demo status --json
 satl demo e2e
@@ -32,7 +63,7 @@ L'esempio richiede Docker, Kind, Tilt, Python 3 e Portless con il proxy HTTPS at
 
 `stop` ferma Tilt e sospende i nodi Kind conservando i volumi. `start` li riavvia. `terminate --yes` elimina il cluster. Per i profili esistenti queste operazioni eseguono i comandi dichiarati dal progetto, inclusi i loro controlli di appartenenza e readiness.
 
-## Aggiungere un sottodominio
+## Aggiungere un sottodominio nei profili con cluster dedicato
 
 ```sh
 satl demo route preview 18791

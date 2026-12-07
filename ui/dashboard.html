@@ -10,19 +10,20 @@
 <main class="frame">
 {{with .Current}}
   <div class="intro"><h1>{{.ID}}</h1><p class="project-path">{{.Root}}</p></div>
-  <div class="facts"><div><small>Kind cluster</small><code>{{if .Cluster}}{{.Cluster}}{{else}}—{{end}}</code></div><div><small>Tilt port</small><code>{{if .TiltPort}}{{.TiltPort}}{{else}}—{{end}}</code></div><div><small>Tilt socket</small>{{template "signal" .}}</div></div>
+  <div class="facts"><div><small>Kind cluster</small><code>{{if .Cluster}}{{.Cluster}}{{else}}—{{end}}</code></div><div>{{if .Namespace}}<small>Namespace</small><code>{{.Namespace}}</code></div><div>{{end}}<small>Tilt port</small><code>{{if .TiltPort}}{{.TiltPort}}{{else}}—{{end}}</code></div><div><small>Tilt socket</small>{{template "signal" .}}</div></div>
   <div class="columns"><section>
     {{if .Links}}<h2>Project links</h2>
     <ul class="routes">{{range $name,$url := .Links}}<li><a href="{{$url}}" target="_blank" rel="noreferrer">{{$name}} ↗</a></li>{{end}}</ul>{{end}}
     <h2>HTTPS routes</h2>
-    {{if .Routes}}<ul class="routes">{{range $host,$port := .Routes}}<li><a href="https://{{$host}}" target="_blank" rel="noreferrer">{{$host}} ↗</a><code>:{{$port}}</code></li>{{end}}</ul>{{else}}<p>No subdomains registered.</p>{{end}}
+    {{if .Routes}}<ul class="routes">{{range $host,$port := .Routes}}<li><a href="https://{{$host}}" target="_blank" rel="noreferrer">{{$host}} ↗</a>{{if not $.Current.Namespace}}<code>:{{$port}}</code>{{end}}</li>{{end}}</ul>{{else}}<p>No subdomains registered.</p>{{end}}
+    {{if .Namespace}}<p>Add a Kubernetes HTTPRoute in namespace <code>{{.Namespace}}</code> to publish a service.</p>{{else}}
     <h3>Add a subdomain</h3>
     {{if $.Message}}<p class="error" role="alert">{{$.Message}}</p>{{end}}
     <form method="post" action="/projects/{{.ID}}/routes">
       <label>Subdomain<input name="label" placeholder="api" required maxlength="63" autocapitalize="off" spellcheck="false"></label>
       <label>Local port<input name="port" type="number" placeholder="8080" min="1" max="65535" required></label>
       <button type="submit">Add route</button>
-    </form>
+    </form>{{end}}
   </section><section><h2>CLI commands</h2><ul class="commands">{{range $.Actions}}<li><code>satl {{$.Current.ID}} {{.}}</code></li>{{end}}</ul></section></div>
 {{else}}
   <div class="intro"><h1>Local projects</h1><p>{{len .Projects}} registered {{if eq (len .Projects) 1}}environment{{else}}environments{{end}}</p></div>

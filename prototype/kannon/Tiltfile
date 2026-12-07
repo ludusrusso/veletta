@@ -1,0 +1,37 @@
+if k8s_context() != 'kind-satl':
+    fail('Use satl kannon-proto start to select the shared local cluster')
+
+core = '.sources/kannon'
+ui = '.sources/kannon-ui'
+docker_build('kannon-proto-core', core)
+docker_build('kannon-proto-ui', ui, target='runner')
+docker_build('kannon-proto-ui-seed', ui, target='seed',
+             dockerfile_contents=str(read_file(ui + '/Dockerfile')) +
+                 '\nFROM deps AS seed\nCOPY scripts/seed-local.ts scripts/seed-local.ts\n')
+
+def metadata(name):
+    return {'name': name, 'namespace': 'kannon'}
+
+def config_map(name, filename, path):
+    return {
+        'apiVersion': 'v1',
+        'kind': 'ConfigMap',
+        'metadata': metadata(name),
+        'data': {filename: str(read_file(path))},
+    }
+
+k8s_yaml(encode_yaml({
+    'apiVersion': 'v1',
+    'kind': 'Secret',
+    'metadata': metadata('stack-auth'),
+    'stringData': {
+        'KANNON_ADMIN_TOKEN': str(read_file('.state/token')).strip(),
+        'BETTER_AUTH_SECRET': str(read_file('.state/auth-secret')).strip(),
+    },
+}))
+k8s_yaml(encode_yaml(config_map('core-config', 'kannon.yaml', core + '/examples/docker-compose/kannon.yaml')))
+k8s_yaml(encode_yaml(config_map('console-seed', 'seed-domain.mjs', 'seed-domain.mjs')))
+k8s_yaml('stack.yaml')
+k8s_yaml('routes.yaml')
+k8s_resource('core', resource_deps=['db', 'nats'])
+k8s_resource('console', resource_deps=['core'])

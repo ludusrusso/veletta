@@ -3,14 +3,18 @@ package main
 import (
 	"bytes"
 	_ "embed"
+	"errors"
 	"fmt"
 	"html/template"
 	"log"
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
+	"syscall"
 	"time"
 )
 
@@ -78,6 +82,15 @@ func serveUI(addr string) error {
 				}
 			}
 			if id != "" {
+				if p.Namespace != "" {
+					rt, e := runtimeFor(p)
+					if e == nil && card.TiltOnline {
+						card.Routes, e = rt.sharedRoutes()
+					}
+					if e != nil {
+						page.Message = e.Error()
+					}
+				}
 				page.Current = &card
 				page.Actions = []string{"status", "start", "stop", "terminate"}
 				var custom []string
@@ -150,5 +163,55 @@ func serveUI(addr string) error {
 		}),
 	}
 	log.Printf("Dashboard listening on http://%s", listener.Addr())
+	done := make(chan struct{})
+	defer close(done)
+	go monitorSharedRoutes(done)
 	return server.Serve(listener)
+}
+
+func monitorSharedRoutes(done <-chan struct{}) {
+	ticker := time.NewTicker(10 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-done:
+			return
+		case <-ticker.C:
+			list, err := projects()
+			if err != nil {
+				log.Print(err)
+				continue
+			}
+			for _, p := range list {
+				if p.Namespace == "" {
+					continue
+				}
+				err = projectRouteSync(p)
+				if err != nil {
+					log.Printf("routes for %s: %v", p.ID, err)
+				}
+			}
+		}
+	}
+}
+func projectRouteSync(p Project) error {
+	err := withLockMode("project-"+p.ID, syscall.LOCK_EX|syscall.LOCK_NB, func() error {
+		r, err := runtimeFor(p)
+		if err != nil {
+			return err
+		}
+		pid, err := r.tiltPID()
+		if err != nil || pid == 0 {
+			return err
+		}
+		owner, err := os.ReadFile(filepath.Join(r.dir, "tilt.pid"))
+		if err != nil || string(owner) != strconv.Itoa(pid) {
+			return err
+		}
+		return r.syncSharedRoutes()
+	})
+	if errors.Is(err, syscall.EWOULDBLOCK) {
+		return nil
+	}
+	return err
 }

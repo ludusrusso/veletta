@@ -1,0 +1,31 @@
+id: kannon
+root: .
+cluster: kannon-local
+tiltPort: 10451
+routes: {}
+commands:
+  start:
+    - ./kls
+    - start
+  status:
+    - ./kls
+    - status
+  stop:
+    - ./kls
+    - stop
+  logs:
+    - ./kls
+    - logs
+  doctor:
+    - ./kls
+    - doctor
+  terminate:
+    - ./kls
+    - terminate
+  smoke:
+    - ./kls
+    - smoke
+links:
+  app: https://app.kannon.localhost
+  api: https://api.kannon.localhost
+  tilt: https://tilt.kannon.localhost

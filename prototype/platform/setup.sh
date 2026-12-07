@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+assets="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+state="${SATL_HOME:-$HOME/.satl}/platform"
+admin="$state/kubeconfig"
+owner="$state/node-id"
+node=satl-control-plane
+context=kind-satl
+mkdir -p "$state"
+chmod 700 "$state"
+
+die() { echo "satl platform: $*" >&2; exit 1; }
+k() { kubectl --kubeconfig "$admin" --context "$context" "$@"; }
+case "$#:${1:-}" in
+  0:) projects=(fy kannon) ;;
+  1:fy|1:kannon) projects=("$1") ;;
+  *) die "usage: $0 [fy|kannon]" ;;
+esac
+
+
+clusters="$(kind get clusters)"
+if ! printf '%s\n' "$clusters" | grep -Fxq satl; then
+  kind create cluster --name satl --config "$assets/kind.yaml" --kubeconfig "$admin" --wait 120s
+  docker inspect --format '{{.Id}}' "$node" > "$owner"
+fi
+[[ -s "$owner" && -s "$admin" ]] || die 'existing kind cluster satl has no ownership record in this SATL_HOME'
+[[ "$(docker inspect --format '{{.Id}}' "$node")" == "$(cat "$owner")" ]] ||
+  die 'existing kind cluster satl does not match the recorded control plane'
+api="$(k config view --minify -o jsonpath='{.clusters[0].cluster.server}')"
+[[ "$api" == "https://$(docker port "$node" 6443/tcp)" ]] ||
+  die 'admin kubeconfig endpoint does not match the kind control plane'
+k wait --for=condition=Ready node/"$node" --timeout=120s
+
+version=v1.9.1
+sha256=72b3971364f172eb0b9636c7142cc84ff695467bc065897958bde85a3c06cfd5
+manifest="$state/envoy-gateway-$version.yaml"
+matches() { printf '%s  %s\n' "$sha256" "$1" | shasum -a 256 -c --status 2>/dev/null; }
+tmp="$(mktemp -d "$state/.setup.XXXXXXXX")"
+trap 'rm -rf -- "$tmp"' EXIT
+if ! matches "$manifest"; then
+  curl -fsSL --retry 3 -o "$tmp/envoy.yaml" \
+    "https://github.com/envoyproxy/gateway/releases/download/$version/install.yaml"
+  matches "$tmp/envoy.yaml" || die "Envoy Gateway $version manifest checksum mismatch"
+  mv -f "$tmp/envoy.yaml" "$manifest"
+fi
+k apply --server-side --force-conflicts -f "$manifest" >/dev/null
+k -n envoy-gateway-system rollout status deploy/envoy-gateway --timeout=5m
+k apply -f "$assets/gateway.yaml"
+
+ca="$(k config view --minify --flatten --raw -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')"
+for project in "${projects[@]}"; do
+  namespace="$(k get namespace "$project" --ignore-not-found \
+    -o 'jsonpath={.metadata.name}/{.metadata.labels.satl\.local/project}')"
+  [[ -z "$namespace" || "$namespace" == "$project/$project" ]] ||
+    die "existing namespace $project is not managed by satl"
+  sed "s/PROJECT/$project/g" "$assets/project.yaml" | k apply -f -
+  token=
+  for ((attempt=0; attempt<30; attempt++)); do
+    token="$(k -n "$project" get secret satl-tilt-token -o jsonpath='{.data.token}')"
+    [[ -n "$token" ]] && break
+    sleep 1
+  done
+  [[ -n "$token" ]] || die "service account token for $project was not provisioned"
+  token="$(printf '%s' "$token" | base64 -d)"
+  cat > "$tmp/$project.kubeconfig" <<CONFIG
+apiVersion: v1
+kind: Config
+clusters:
+  - name: $context
+    cluster:
+      server: $api
+      certificate-authority-data: $ca
+users:
+  - name: satl-tilt-$project
+    user:
+      token: $token
+contexts:
+  - name: $context
+    context:
+      cluster: $context
+      namespace: $project
+      user: satl-tilt-$project
+current-context: $context
+CONFIG
+  mv -f "$tmp/$project.kubeconfig" "$state/$project.kubeconfig"
+done
+
+k -n envoy-gateway-system wait gateway/local-stack --for=condition=Programmed --timeout=5m

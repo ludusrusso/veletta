@@ -1,0 +1,23 @@
+id: fy-proto
+root: .
+cluster: satl
+namespace: fy
+tiltPort: 11351
+links:
+  site: https://fy.localhost
+  mocks: https://mocks.fy.localhost/__inspect/kannon
+  mail: https://mail.fy.localhost
+readyResources:
+  - gateway
+  - postgres
+  - nats
+  - mocks
+  - fy-server
+  - seed-assets
+  - seed
+  - www
+commands:
+  prepare: [kubectl, --context, kind-satl, --namespace, fy, apply, -f, k8s/mocks-service.yaml]
+  e2e: [scripts/e2e.sh]
+  test: [scripts/e2e.sh]
+  reset: [env, FYLS_CONTEXT=kind-satl, scripts/reset.sh]

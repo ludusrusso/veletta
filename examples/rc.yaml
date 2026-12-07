@@ -1,0 +1,31 @@
+id: rc
+root: .
+cluster: rc-local-stack
+tiltPort: 10350
+routes: {}
+commands:
+  start:
+    - rcls
+    - start
+  status:
+    - rcls
+    - status
+  stop:
+    - rcls
+    - stop
+  logs:
+    - rcls
+    - logs
+  doctor:
+    - rcls
+    - doctor
+  terminate:
+    - rcls
+    - delete
+  e2e:
+    - ./scripts/e2e.sh
+links:
+  app: https://app.redcarbon.localhost
+  api: https://api.redcarbon.localhost
+  mail: https://mail.redcarbon.localhost
+  tilt: https://tilt.redcarbon.localhost

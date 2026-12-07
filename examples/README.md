@@ -3,9 +3,9 @@
 Dalla radice di questo progetto, passa il profilo e il checkout che contiene il Tiltfile.
 
 ```sh
-satl register examples/fy.json ~/develop/fy/fy-local-stack
-satl register examples/rc.json ~/develop/redcarbon/rc-local-stack
-satl register examples/kannon.json ~/develop/kannon/k-home/local-stack
+satl register examples/fy.yaml ~/develop/fy/fy-local-stack
+satl register examples/rc.yaml ~/develop/redcarbon/rc-local-stack
+satl register examples/kannon.yaml ~/develop/kannon/k-home/local-stack
 satl fy start --wait
 satl fy status --json
 satl fy e2e

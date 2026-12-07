@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ $# != 2 ]]; then
+  echo "Usage: $0 ORIGINAL_STACK_DIR NEW_PROJECT_DIR" >&2
+  exit 2
+fi
+
+prototype=$(cd "$(dirname "$0")" && pwd)
+original=$(cd "$1" && pwd)
+destination=$2
+case "$destination" in /*) ;; *) destination="$PWD/$destination";; esac
+
+# Support k-home/local-stack and its standalone extraction.
+sources=$(dirname "$original")
+if [[ -f "$sources/../kannon/Dockerfile" && ! -f "$sources/kannon/Dockerfile" ]]; then
+  sources=$(cd "$sources/.." && pwd)
+fi
+core=${KANNON_CHECKOUT:-"$sources/kannon"}
+ui=${KANNON_UI_CHECKOUT:-"$sources/kannon-ui"}
+core=$(cd "$core" && pwd)
+ui=$(cd "$ui" && pwd)
+[[ -f "$original/stack.yaml" && -f "$original/seed-domain.mjs" ]]
+
+if [[ -e "$destination" || -L "$destination" ]]; then
+  echo "Destination already exists: $destination" >&2
+  exit 2
+fi
+parent=$(dirname "$destination")
+mkdir -p "$parent"
+staging=$(mktemp -d "$parent/.kannon-proto.XXXXXX")
+trap 'rm -rf -- "$staging"' EXIT
+
+cp "$prototype"/{Tiltfile,routes.yaml,satl.yaml,smoke} "$staging/"
+cp "$original/seed-domain.mjs" "$staging/"
+sed -E \
+  -e 's/^(metadata: \{name: [a-z-]+)\}/\1, namespace: kannon}/' \
+  -e 's/kannon-local-(core|ui)/kannon-proto-\1/g' \
+  -e 's/app\.kannon\.localhost/console-proto.kannon.localhost/g' \
+  -e 's/api\.kannon\.localhost/api-proto.kannon.localhost/g' \
+  "$original/stack.yaml" > "$staging/stack.yaml"
+
+mkdir "$staging/.sources"
+snapshot() {
+  local source=$1 output=$2
+  mkdir "$output"
+  git -C "$source" archive HEAD | tar -xf - -C "$output"
+}
+snapshot "$core" "$staging/.sources/kannon"
+snapshot "$ui" "$staging/.sources/kannon-ui"
+
+login="$staging/.sources/kannon-ui/src/server/auth/local-login.ts"
+if ! rg -Fq '"localhost",' "$login"; then
+  echo "Unable to update the console local login host allowlist: $login" >&2
+  exit 1
+fi
+sed 's/"localhost",/"localhost", "console-proto.kannon.localhost",/' "$login" > "$login.tmp"
+mv "$login.tmp" "$login"
+
+(
+  umask 077
+  mkdir "$staging/.state"
+  openssl rand -hex 32 > "$staging/.state/token"
+  openssl rand -hex 32 > "$staging/.state/auth-secret"
+)
+mv "$staging" "$destination"
+echo "$destination/satl.yaml"

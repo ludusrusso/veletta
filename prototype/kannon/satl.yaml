@@ -1,0 +1,9 @@
+id: kannon-proto
+root: .
+cluster: satl
+namespace: kannon
+tiltPort: 11451
+tiltHostname: tilt-proto.kannon.localhost
+readyResources: [db, nats, core, console]
+commands:
+  smoke: [./smoke]

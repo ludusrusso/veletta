@@ -37,7 +37,9 @@ func runtimeFor(p Project) (*projectRuntime, error) {
 func (r *projectRuntime) cmd(argv ...string) *exec.Cmd {
 	c := exec.Command(argv[0], argv[1:]...)
 	c.Dir = r.Root
-	if _, adapter := r.Commands["start"]; !adapter {
+	if r.Namespace != "" {
+		c.Env = append(c.Environ(), "KUBECONFIG="+r.platformFile(r.Namespace+".kubeconfig"))
+	} else if _, adapter := r.Commands["start"]; !adapter {
 		kubeconfig := filepath.Join(r.dir, "kubeconfig")
 		if info, err := os.Stat(kubeconfig); err == nil && info.Mode().IsRegular() {
 			c.Env = append(c.Environ(), "KUBECONFIG="+kubeconfig)
@@ -61,6 +63,27 @@ func runProject(p Project, action string, args []string) error {
 	r, err := runtimeFor(p)
 	if err != nil {
 		return err
+	}
+	if p.Namespace != "" && action == "routes" {
+		if len(args) != 0 {
+			return errors.New("usage: satl PROJECT routes")
+		}
+		routes, err := r.sharedRoutes()
+		if err != nil {
+			return err
+		}
+		hosts := make([]string, 0, len(routes))
+		for host := range routes {
+			hosts = append(hosts, "https://"+host)
+		}
+		slices.Sort(hosts)
+		for _, host := range hosts {
+			fmt.Println(host)
+		}
+		return nil
+	}
+	if p.Namespace != "" && slices.Contains([]string{"start", "stop", "terminate", "status"}, action) {
+		return r.shared(action, args)
 	}
 	if override, ok := p.Commands[action]; ok {
 		if len(override) == 0 {
@@ -148,6 +171,10 @@ func (r *projectRuntime) route(host string, port int) error {
 }
 
 func (r *projectRuntime) releaseRoutes() error {
+	return r.releaseRoutesMatching(func(portlessRoute) bool { return true })
+}
+
+func (r *projectRuntime) releaseRoutesMatching(match func(portlessRoute) bool) error {
 	files, err := filepath.Glob(filepath.Join(r.dir, "route-*"))
 	if err != nil {
 		return err
@@ -160,6 +187,9 @@ func (r *projectRuntime) releaseRoutes() error {
 		var owned portlessRoute
 		if err = json.Unmarshal(b, &owned); err != nil {
 			return err
+		}
+		if !match(owned) {
+			continue
 		}
 		current, err := r.lookupRoute(owned.Hostname)
 		if err != nil {

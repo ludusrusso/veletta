@@ -11,11 +11,13 @@ import (
 
 const usage = `satl
 
-satl register PROFILE.json [CHECKOUT]
+satl setup
+satl register CHECKOUT | PROFILE.yaml [CHECKOUT]
 satl list [--json]
 satl PROJECT start | stop | terminate --yes | status
 satl PROJECT COMMAND [ARGS...]
-satl PROJECT route LABEL PORT
+satl PROJECT routes
+satl PROJECT route LABEL PORT (dedicated cluster)
 satl serve [127.0.0.1:PORT]
 satl service install | uninstall`
 
@@ -28,9 +30,14 @@ func cli(args []string) error {
 	case "help", "-h", "--help":
 		fmt.Println(usage)
 		return nil
+	case "setup":
+		if len(args) != 1 {
+			return errors.New("usage: satl setup")
+		}
+		return setupPlatform()
 	case "register":
 		if len(args) < 2 || len(args) > 3 {
-			return errors.New("usage: satl register PROFILE.json [CHECKOUT]")
+			return errors.New("usage: satl register CHECKOUT | PROFILE.yaml [CHECKOUT]")
 		}
 		root := ""
 		if len(args) == 3 {

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go.yaml.in/yaml/v3"
 	"io"
 	"net/url"
 	"os"
@@ -15,14 +16,17 @@ import (
 )
 
 type Project struct {
-	KindConfig string              `json:"kindConfig,omitempty"`
-	Links      map[string]string   `json:"links,omitempty"`
-	ID         string              `json:"id"`
-	Root       string              `json:"root"`
-	Cluster    string              `json:"cluster"`
-	TiltPort   int                 `json:"tiltPort"`
-	Routes     map[string]int      `json:"routes,omitempty"`
-	Commands   map[string][]string `json:"commands,omitempty"`
+	TiltHostname   string              `json:"tiltHostname,omitempty" yaml:"tiltHostname,omitempty"`
+	Namespace      string              `json:"namespace,omitempty" yaml:"namespace,omitempty"`
+	ReadyResources []string            `json:"readyResources,omitempty" yaml:"readyResources,omitempty"`
+	KindConfig     string              `json:"kindConfig,omitempty" yaml:"kindConfig,omitempty"`
+	Links          map[string]string   `json:"links,omitempty" yaml:"links,omitempty"`
+	ID             string              `json:"id" yaml:"id"`
+	Root           string              `json:"root" yaml:"root"`
+	Cluster        string              `json:"cluster" yaml:"cluster"`
+	TiltPort       int                 `json:"tiltPort" yaml:"tiltPort"`
+	Routes         map[string]int      `json:"routes,omitempty" yaml:"routes,omitempty"`
+	Commands       map[string][]string `json:"commands,omitempty" yaml:"commands,omitempty"`
 }
 
 var labelPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
@@ -36,6 +40,9 @@ func stateDir() (string, error) {
 }
 
 func withLock(name string, fn func() error) error {
+	return withLockMode(name, syscall.LOCK_EX, fn)
+}
+func withLockMode(name string, mode int, fn func() error) error {
 	dir, err := stateDir()
 	if err != nil {
 		return err
@@ -49,7 +56,7 @@ func withLock(name string, fn func() error) error {
 		return err
 	}
 	defer file.Close()
-	if err = syscall.Flock(int(file.Fd()), syscall.LOCK_EX); err != nil {
+	if err = syscall.Flock(int(file.Fd()), mode); err != nil {
 		return err
 	}
 	return fn()
@@ -107,8 +114,34 @@ func validate(p Project) error {
 	if !labelPattern.MatchString(p.ID) || !labelPattern.MatchString(p.Cluster) || !validPort(p.TiltPort) {
 		return errors.New("profile needs a DNS-label id, a DNS-label cluster and tiltPort between 1 and 65535")
 	}
+	if p.Namespace != "" {
+		if len(p.Routes) > 0 {
+			return errors.New("shared project routes are discovered from Kubernetes HTTPRoutes")
+		}
+		if p.TiltHostname != "" {
+			prefix, ok := strings.CutSuffix(p.TiltHostname, "."+p.Namespace+".localhost")
+			if !ok || !labelPattern.MatchString(prefix) {
+				return fmt.Errorf("invalid Tilt hostname %q", p.TiltHostname)
+			}
+		}
+		if p.Cluster != "satl" || !labelPattern.MatchString(p.Namespace) || p.KindConfig != "" || len(p.ReadyResources) == 0 {
+			return errors.New("shared profiles require cluster satl, a namespace and readyResources")
+		}
+		for _, name := range p.ReadyResources {
+			if !labelPattern.MatchString(name) {
+				return fmt.Errorf("invalid ready resource %q", name)
+			}
+		}
+		for _, action := range []string{"start", "stop", "terminate", "status"} {
+			if _, ok := p.Commands[action]; ok {
+				return fmt.Errorf("shared profile cannot override %s", action)
+			}
+		}
+	} else if p.Cluster == "satl" {
+		return errors.New("cluster satl requires a project namespace")
+	}
 	switch p.ID {
-	case "register", "list", "serve", "help", "service":
+	case "register", "list", "serve", "help", "service", "setup":
 		return fmt.Errorf("reserved project id %q", p.ID)
 	}
 	info, err := os.Stat(filepath.Join(p.Root, "Tiltfile"))
@@ -125,6 +158,9 @@ func validate(p Project) error {
 		}
 	}
 	for host, port := range p.Routes {
+		if p.Namespace != "" && host != p.Namespace+".localhost" && !strings.HasSuffix(host, "."+p.Namespace+".localhost") {
+			return fmt.Errorf("route %s is outside project namespace %s", host, p.Namespace)
+		}
 		if !strings.HasSuffix(host, ".localhost") || !validPort(port) || len(host) > 253 {
 			return fmt.Errorf("invalid HTTPS route %q", host)
 		}
@@ -143,14 +179,29 @@ func validate(p Project) error {
 }
 
 func register(path, checkout string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if info.IsDir() {
+		path = filepath.Join(path, "satl.yaml")
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
 	var p Project
-	dec := json.NewDecoder(f)
-	dec.DisallowUnknownFields()
+	var dec interface{ Decode(any) error }
+	if filepath.Ext(path) == ".json" {
+		jsonDecoder := json.NewDecoder(f)
+		jsonDecoder.DisallowUnknownFields()
+		dec = jsonDecoder
+	} else {
+		decoder := yaml.NewDecoder(f)
+		decoder.KnownFields(true)
+		dec = decoder
+	}
 	if err = dec.Decode(&p); err != nil {
 		return err
 	}
@@ -186,11 +237,15 @@ func register(path, checkout string) error {
 		if err != nil {
 			return err
 		}
-		for _, old := range list {
+		for index, old := range list {
 			if old.ID == p.ID {
+				if p.Namespace != "" && old.Root == p.Root && old.Cluster == p.Cluster && old.Namespace == p.Namespace && old.TiltPort == p.TiltPort {
+					list[index] = p
+					return saveProjects(list)
+				}
 				return fmt.Errorf("project %q is already registered", p.ID)
 			}
-			if old.Cluster == p.Cluster || old.TiltPort == p.TiltPort {
+			if (old.Cluster == p.Cluster && (old.Namespace == "" || p.Namespace == "" || old.Namespace == p.Namespace)) || old.TiltPort == p.TiltPort {
 				return fmt.Errorf("cluster or Tilt port already registered by %s", old.ID)
 			}
 			for host := range p.Routes {
@@ -216,6 +271,9 @@ func addRoute(id, label string, port int) error {
 			i, err := projectIndex(list, id)
 			if err != nil {
 				return err
+			}
+			if list[i].Namespace != "" {
+				return errors.New("add an HTTPRoute to the project namespace; Envoy manages routing")
 			}
 			host := label + "." + id + ".localhost"
 			for _, existing := range list {

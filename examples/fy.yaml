@@ -1,0 +1,32 @@
+id: fy
+root: .
+cluster: fy-local-stack
+tiltPort: 10351
+routes: {}
+commands:
+  start:
+    - fyls
+    - start
+  status:
+    - fyls
+    - status
+  stop:
+    - fyls
+    - stop
+  logs:
+    - fyls
+    - logs
+  doctor:
+    - fyls
+    - doctor
+  terminate:
+    - fyls
+    - terminate
+  e2e:
+    - fyls
+    - test
+links:
+  fy: https://fy.localhost
+  tilt: https://tilt.fy.localhost
+  mail: https://mail.fy.localhost
+  mocks: https://mocks.fy.localhost
