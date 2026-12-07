@@ -47,7 +47,7 @@ func cli(args []string) error {
 		}
 		return register(args[1], root)
 	case "list":
-		list, err := projects()
+		list, err := activeProjects()
 		if err != nil {
 			return err
 		}
@@ -91,7 +91,7 @@ func cli(args []string) error {
 		return addRoute(id, args[2], port)
 	}
 	run := func() error {
-		list, err := projects()
+		list, err := registeredProjects()
 		if err != nil {
 			return err
 		}
@@ -101,7 +101,7 @@ func cli(args []string) error {
 		}
 		p := list[i]
 		execute := func() error { return runProject(p, action, args[2:]) }
-		if len(p.Repositories) > 0 && p.Commands[action] != nil && action != "start" && action != "stop" && action != "terminate" {
+		if len(p.Repositories) > 0 && p.Commands[action] != nil {
 			return withLockMode("project-"+id, syscall.LOCK_SH, execute)
 		}
 		return execute()

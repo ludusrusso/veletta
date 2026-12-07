@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -63,7 +64,28 @@ func withLockMode(name string, mode int, fn func() error) error {
 	return fn()
 }
 
-func projects() ([]Project, error) {
+var lifecycleCommands = []string{"start", "stop", "terminate", "status"}
+
+func (p Project) lifecycleOverride() string {
+	for _, name := range lifecycleCommands {
+		if _, ok := p.Commands[name]; ok {
+			return name
+		}
+	}
+	return ""
+}
+
+// Older registries can contain stacks whose lifecycle belongs to an external CLI.
+// Exclude the entire entry so none of its actions can target that unmanaged stack.
+func activeProjects() ([]Project, error) {
+	list, err := registeredProjects()
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(list, func(p Project) bool { return p.lifecycleOverride() != "" }), nil
+}
+
+func registeredProjects() ([]Project, error) {
 	dir, err := stateDir()
 	if err != nil {
 		return nil, err
@@ -104,6 +126,9 @@ func saveProjects(list []Project) error {
 func projectIndex(list []Project, id string) (int, error) {
 	for i, p := range list {
 		if p.ID == id {
+			if p.lifecycleOverride() != "" {
+				return -1, fmt.Errorf("project %q uses a retired lifecycle override; register a native profile", id)
+			}
 			return i, nil
 		}
 	}
@@ -114,6 +139,9 @@ func validPort(n int) bool { return n > 0 && n <= 65535 }
 func validate(p Project) error {
 	if !labelPattern.MatchString(p.ID) || !labelPattern.MatchString(p.Cluster) || !validPort(p.TiltPort) {
 		return errors.New("profile needs a DNS-label id, a DNS-label cluster and tiltPort between 1 and 65535")
+	}
+	if name := p.lifecycleOverride(); name != "" {
+		return fmt.Errorf("command %q is managed by satl and cannot be overridden", name)
 	}
 	if p.Namespace != "" {
 		if len(p.Routes) > 0 {
@@ -131,11 +159,6 @@ func validate(p Project) error {
 		for _, name := range p.ReadyResources {
 			if !labelPattern.MatchString(name) {
 				return fmt.Errorf("invalid ready resource %q", name)
-			}
-		}
-		for _, action := range []string{"start", "stop", "terminate", "status"} {
-			if _, ok := p.Commands[action]; ok {
-				return fmt.Errorf("shared profile cannot override %s", action)
 			}
 		}
 	} else if p.Cluster == "satl" {
@@ -237,15 +260,22 @@ func register(path, checkout string) error {
 		return err
 	}
 	return withLock("registry", func() error {
-		list, err := projects()
+		list, err := registeredProjects()
 		if err != nil {
 			return err
 		}
+		replace := -1
 		for index, old := range list {
+			if old.lifecycleOverride() != "" {
+				if old.ID == p.ID {
+					replace = index
+				}
+				continue
+			}
 			if old.ID == p.ID {
 				if p.Namespace != "" && old.Root == p.Root && old.Cluster == p.Cluster && old.Namespace == p.Namespace && old.TiltPort == p.TiltPort {
-					list[index] = p
-					return saveProjects(list)
+					replace = index
+					continue
 				}
 				return fmt.Errorf("project %q is already registered", p.ID)
 			}
@@ -258,7 +288,12 @@ func register(path, checkout string) error {
 				}
 			}
 		}
-		return saveProjects(append(list, p))
+		if replace >= 0 {
+			list[replace] = p
+		} else {
+			list = append(list, p)
+		}
+		return saveProjects(list)
 	})
 }
 
@@ -268,7 +303,7 @@ func addRoute(id, label string, port int) error {
 	}
 	return withLock("project-"+id, func() error {
 		return withLock("registry", func() error {
-			list, err := projects()
+			list, err := registeredProjects()
 			if err != nil {
 				return err
 			}
@@ -281,7 +316,7 @@ func addRoute(id, label string, port int) error {
 			}
 			host := label + "." + id + ".localhost"
 			for _, existing := range list {
-				if v, ok := existing.Routes[host]; ok && (existing.ID != id || v != port) {
+				if v, ok := existing.Routes[host]; existing.lifecycleOverride() == "" && ok && (existing.ID != id || v != port) {
 					return fmt.Errorf("route %s is already assigned", host)
 				}
 			}

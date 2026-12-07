@@ -39,7 +39,7 @@ func (r *projectRuntime) cmd(argv ...string) *exec.Cmd {
 	c.Dir = r.Root
 	if r.Namespace != "" {
 		c.Env = append(c.Environ(), "KUBECONFIG="+r.platformFile(r.Namespace+".kubeconfig"))
-	} else if _, adapter := r.Commands["start"]; !adapter {
+	} else {
 		kubeconfig := filepath.Join(r.dir, "kubeconfig")
 		if info, err := os.Stat(kubeconfig); err == nil && info.Mode().IsRegular() {
 			c.Env = append(c.Environ(), "KUBECONFIG="+kubeconfig)
@@ -85,20 +85,21 @@ func runProject(p Project, action string, args []string) error {
 		}
 		return nil
 	}
-	if p.Namespace != "" && slices.Contains([]string{"start", "stop", "terminate", "status"}, action) {
-		return r.shared(action, args)
-	}
-	if override, ok := p.Commands[action]; ok {
-		if len(override) == 0 {
+	if !slices.Contains(lifecycleCommands, action) {
+		cmd, ok := p.Commands[action]
+		if !ok {
+			return fmt.Errorf("unknown project command %q", action)
+		}
+		if len(cmd) == 0 {
 			return fmt.Errorf("empty command %q", action)
 		}
-		if err = r.profileCommand(append(slices.Clone(override), args...)...); err != nil {
-			return err
-		}
-	} else {
-		if err = r.native(action, args); err != nil {
-			return err
-		}
+		return r.profileCommand(append(slices.Clone(cmd), args...)...)
+	}
+	if p.Namespace != "" {
+		return r.shared(action, args)
+	}
+	if err := r.native(action, args); err != nil {
+		return err
 	}
 	switch action {
 	case "start":
@@ -269,11 +270,6 @@ func (r *projectRuntime) nodes() ([]string, error) {
 }
 
 func (r *projectRuntime) native(action string, args []string) error {
-	switch action {
-	case "start", "stop", "terminate", "status":
-	default:
-		return fmt.Errorf("unknown project command %q", action)
-	}
 	jsonStatus := action == "status" && slices.Equal(args, []string{"--json"})
 	if len(args) > 0 && action != "terminate" && !jsonStatus {
 		return fmt.Errorf("unsupported arguments to %s: %v", action, args)

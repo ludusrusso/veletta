@@ -59,7 +59,7 @@ Nel profilo `satl.yaml`, ogni voce di `repositories` contiene `path` (il checkou
 
 ## Registrare un progetto con cluster dedicato
 
-Per FY, RedCarbon e Kannon vedi [i profili e le loro differenze](examples/README.md). La CLI legge il profilo YAML alla registrazione. I profili JSON esistenti restano compatibili. Il checkout deve contenere un Tiltfile. Il percorso `root` è relativo al profilo, oppure passa un percorso esplicito come secondo argomento di `register`. Il registro e lo stato privato sono in `~/.satl`; imposta `SATL_HOME` per isolarli.
+La CLI legge il profilo YAML alla registrazione. Accetta anche profili JSON. Il checkout deve contenere un Tiltfile. Il percorso `root` è relativo al profilo, oppure passa un percorso esplicito come secondo argomento di `register`. Il registro e lo stato privato sono in `~/.satl`; imposta `SATL_HOME` per isolarli.
 
 Per fornire a Kind porte esposte, mount o una topologia personalizzata, indica nel profilo un file `kindConfig` relativo al checkout.
 
@@ -75,7 +75,7 @@ satl demo stop
 
 L'esempio richiede Docker, Kind, Tilt, Python 3 e Portless con il proxy HTTPS attivo e la sua CA attendibile. Il Tiltfile crea un namespace nel cluster e avvia un piccolo server HTTP locale. La route HTTPS inoltra le richieste a quel server. `start` attende l'API Tilt. La disponibilità delle singole risorse dipende dal Tiltfile, quindi il comando e2e può essere ripetuto quando il server è pronto.
 
-`stop` ferma Tilt e sospende i nodi Kind conservando i volumi. `start` li riavvia. `terminate --yes` elimina il cluster. Per i profili esistenti queste operazioni eseguono i comandi dichiarati dal progetto, inclusi i loro controlli di appartenenza e readiness.
+`stop` ferma Tilt e sospende i nodi Kind conservando i volumi. `start` li riavvia. `terminate --yes` elimina il cluster. I nomi `start`, `stop`, `status` e `terminate` sono riservati a SATL in tutti i profili. Le vecchie registrazioni che ridefiniscono uno di questi comandi sono disattivate. Per riutilizzare un identificatore, registra un profilo nativo con quel nome.
 
 ## Aggiungere un sottodominio nei profili con cluster dedicato
 

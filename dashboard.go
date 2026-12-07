@@ -61,7 +61,7 @@ func serveUI(addr string) error {
 		fmt.Fprint(w, dashboardCSS)
 	})
 	show := func(w http.ResponseWriter, r *http.Request, message string, status int) {
-		all, err := projects()
+		all, err := activeProjects()
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -95,11 +95,7 @@ func serveUI(addr string) error {
 				page.Actions = []string{"status", "start", "stop", "terminate"}
 				var custom []string
 				for action := range p.Commands {
-					switch action {
-					case "status", "start", "stop", "terminate":
-					default:
-						custom = append(custom, action)
-					}
+					custom = append(custom, action)
 				}
 				sort.Strings(custom)
 				page.Actions = append(page.Actions, custom...)
@@ -177,7 +173,7 @@ func monitorSharedRoutes(done <-chan struct{}) {
 		case <-done:
 			return
 		case <-ticker.C:
-			list, err := projects()
+			list, err := activeProjects()
 			if err != nil {
 				log.Print(err)
 				continue
