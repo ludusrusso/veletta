@@ -10,10 +10,10 @@
 </head>
 <body hx-boost="true" hx-history="false">
 <header><div class="frame bar"><a class="brand" href="/"><img src="/brand/veletta-marchio.svg" width="148" height="47" alt="Veletta"></a><nav aria-label="Main"><a href="/">Projects</a>{{with .Current}}<span aria-hidden="true">/</span><strong>{{.ID}}</strong>{{end}}</nav></div></header>
-<main class="frame">
+<main class="frame"{{if not .Current}} hx-get="/" hx-trigger="every 15s" hx-disinherit="hx-select hx-swap" hx-select="main" hx-swap="outerHTML"{{end}}>
 {{with .Current}}
   <div class="intro"><h1>{{.ID}}</h1><p class="project-path">{{.Root}}</p></div>
-  <div class="facts"><div><small>Kind cluster</small><code>{{if .Cluster}}{{.Cluster}}{{else}}—{{end}}</code></div><div>{{if .Namespace}}<small>Namespace</small><code>{{.Namespace}}</code></div><div>{{end}}<small>Tilt port</small><code>{{if .TiltPort}}{{.TiltPort}}{{else}}—{{end}}</code></div><div><small>Tilt socket</small>{{template "signal" .}}</div></div>
+  {{template "status" .}}
   <div class="columns"><section>
     {{if .Links}}<h2>Project links</h2>
     <ul class="routes">{{range $name,$url := .Links}}<li><a href="{{$url}}" target="_blank" rel="noreferrer">{{$name}} ↗</a></li>{{end}}</ul>{{end}}
@@ -30,10 +30,20 @@
   </section><section><h2>CLI commands</h2><ul class="commands">{{range $.Actions}}<li><code>vlt {{$.Current.ID}} {{.}}</code></li>{{end}}</ul></section></div>
 {{else}}
   <div class="intro"><h1>Local projects</h1><p>{{len .Projects}} registered {{if eq (len .Projects) 1}}environment{{else}}environments{{end}}</p></div>
-  {{if .Projects}}<div class="list"><div class="row heading" aria-hidden="true"><span>Project</span><span>Kind cluster</span><span>Tilt socket</span><span></span></div>
-  {{range .Projects}}<a href="/projects/{{.ID}}" class="row item"><div class="identity"><b>{{.ID}}</b><code>{{.Root}}</code></div><code class="cluster">{{if .Cluster}}{{.Cluster}}{{else}}—{{end}}</code>{{template "signal" .}}<span class="arrow" aria-hidden="true">→</span></a>{{end}}</div>
+  {{if .Projects}}<div class="list"><div class="row heading" aria-hidden="true"><span>Project</span><span>Kind cluster</span><span>Kubernetes resources</span><span>Namespace usage</span><span></span></div>
+  {{range .Projects}}<a href="/projects/{{.ID}}" class="row item"><div class="identity"><b>{{.ID}}</b><code>{{.Root}}</code></div><code class="cluster">{{if .Cluster}}{{.Cluster}}{{else}}—{{end}}</code><span>{{.ResourceSummary}}</span><span class="usage">{{template "usage" .}}</span><span class="arrow" aria-hidden="true">→</span></a>{{end}}</div>
   {{else}}<section class="empty"><h2>Register your first project</h2><p>Use <code>vlt register PROFILE.json</code> from your terminal. Registered environments appear here.</p></section>{{end}}
 {{end}}
 </main>
 </body></html>
 {{define "signal"}}<span class="signal {{if .TiltOnline}}online{{end}}"><i></i>{{if .TiltOnline}}Listening{{else}}Offline{{end}}</span>{{end}}
+
+{{define "usage"}}{{if .Namespace}}{{if .CPU}}CPU {{.CPU}} · RAM {{.Memory}}{{else}}Metrics unavailable{{end}}{{else}}—{{end}}{{end}}
+{{define "status"}}
+<section class="live" hx-get="/projects/{{.ID}}/status" hx-trigger="every 15s" hx-swap="outerHTML" aria-label="Project status">
+  <div class="facts"><div><small>Kind cluster</small><code>{{if .Cluster}}{{.Cluster}}{{else}}—{{end}}</code></div><div>{{if .Namespace}}<small>Namespace</small><code>{{.Namespace}}</code></div><div>{{end}}<small>Tilt port</small><code>{{if .TiltPort}}{{.TiltPort}}{{else}}—{{end}}</code></div><div><small>Tilt socket</small>{{template "signal" .}}</div>{{if .Namespace}}<div><small>Namespace usage</small><code>{{template "usage" .}}</code></div>{{end}}</div>
+  <h2>Kubernetes resources</h2>
+  <p>{{.ResourceSummary}} · Refreshes every 15 seconds</p>
+  {{if .Resources}}<ul class="resource-list">{{range .Resources}}<li><code>{{.Name}}</code><span data-state="{{.State}}">{{.State}}</span></li>{{end}}</ul>{{end}}
+</section>
+{{end}}

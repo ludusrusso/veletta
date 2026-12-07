@@ -57,3 +57,7 @@ dedicated project's entire cluster, including its data.
 enables it at login. Use "vlt service status" to check it. Open
 /projects/PROJECT for routes and commands. The Listening indicator reports
 the Tilt socket. Use project status and checks to assess application readiness.
+
+The dashboard refreshes every 15 seconds. The project page lists Kubernetes resource
+states and shows CPU (millicores) and RAM (MiB) for the namespace. Run
+"vlt setup" to provision shared-cluster pod metrics.

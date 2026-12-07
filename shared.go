@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -61,7 +62,7 @@ func (r *projectRuntime) shared(action string, args []string) error {
 			return errors.New("Tilt process does not belong to this project")
 		}
 	}
-	admin := []string{"kubectl", "--kubeconfig", r.platformFile("kubeconfig"), "--context", "kind-"+r.Cluster}
+	admin := []string{"kubectl", "--kubeconfig", r.platformFile("kubeconfig"), "--context", "kind-" + r.Cluster}
 	lookup := func() (string, error) {
 		c := r.cmd(append(slices.Clone(admin), "get", "namespace", r.Namespace, "--ignore-not-found", "-o", `jsonpath={.metadata.name}/{.metadata.labels.satl\.local/project}`)...)
 		c.Stderr = os.Stderr
@@ -141,28 +142,13 @@ func (r *projectRuntime) sharedStatus(pid int, asJSON bool) error {
 	state := "stopped"
 	var pending []string
 	if pid != 0 {
-		out, err := r.cmd("tilt", "get", "uiresources", "--port", strconv.Itoa(r.TiltPort), "-o", "json").Output()
+		resources, err := r.tiltResources(context.Background())
 		if err != nil {
 			return err
 		}
-		var resources struct {
-			Items []struct {
-				Metadata struct{ Name string }
-				Status   struct {
-					Conditions []struct{ Type, Status string }
-				}
-			}
-		}
-		if err = json.Unmarshal(out, &resources); err != nil {
-			return err
-		}
 		ready := map[string]bool{}
-		for _, res := range resources.Items {
-			for _, cond := range res.Status.Conditions {
-				if cond.Type == "Ready" {
-					ready[res.Metadata.Name] = cond.Status == "True"
-				}
-			}
+		for _, res := range resources {
+			ready[res.Metadata.Name] = res.ready()
 		}
 		state = "ready"
 		for _, name := range r.ReadyResources {
@@ -186,7 +172,7 @@ type workload struct {
 }
 
 func (r *projectRuntime) kubectl(args ...string) *exec.Cmd {
-	return r.cmd(append([]string{"kubectl", "--context", "kind-"+r.Cluster, "-n", r.Namespace}, args...)...)
+	return r.cmd(append([]string{"kubectl", "--context", "kind-" + r.Cluster, "-n", r.Namespace}, args...)...)
 }
 func (r *projectRuntime) clearReplicas() error {
 	err := os.Remove(filepath.Join(r.dir, "replicas.json"))

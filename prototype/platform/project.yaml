@@ -58,6 +58,9 @@ metadata:
   name: satl-tilt
   namespace: PROJECT
 rules:
+  - apiGroups: [metrics.k8s.io]
+    resources: [pods]
+    verbs: [list]
   - apiGroups: [""]
     resources: [configmaps, persistentvolumeclaims, pods, secrets, services]
     verbs: [get, list, watch, create, update, patch, delete]

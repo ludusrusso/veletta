@@ -35,7 +35,11 @@ func runtimeFor(p Project) (*projectRuntime, error) {
 }
 
 func (r *projectRuntime) cmd(argv ...string) *exec.Cmd {
-	c := exec.Command(argv[0], argv[1:]...)
+	return r.cmdContext(context.Background(), argv...)
+}
+
+func (r *projectRuntime) cmdContext(ctx context.Context, argv ...string) *exec.Cmd {
+	c := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	c.Dir = r.Root
 	if r.Namespace != "" {
 		c.Env = append(c.Environ(), "KUBECONFIG="+r.platformFile(r.Namespace+".kubeconfig"))

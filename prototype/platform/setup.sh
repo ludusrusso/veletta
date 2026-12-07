@@ -50,6 +50,21 @@ k apply --server-side --force-conflicts -f "$manifest" >/dev/null
 k -n envoy-gateway-system rollout status deploy/envoy-gateway --timeout=5m
 k apply -f "$assets/gateway.yaml"
 
+# Kind's kubelet serves a self-signed certificate. Scope the scrape exception
+# to the metrics-server deployment on this local cluster.
+metrics="$state/metrics-server-v0.9.1.yaml"
+metrics_sha=3c7f57cdbee0f57fb0259a150e8f6d6cb4f29d72d1aa5dce8803151dd6d4c2a1
+if ! printf '%s  %s\n' "$metrics_sha" "$metrics" | shasum -a 256 -c --status 2>/dev/null; then
+  curl -fsSL --retry 3 -o "$tmp/metrics.yaml" \
+    https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.9.1/components.yaml
+  printf '%s  %s\n' "$metrics_sha" "$tmp/metrics.yaml" | shasum -a 256 -c --status ||
+    die "metrics-server manifest checksum mismatch"
+  mv -f "$tmp/metrics.yaml" "$metrics"
+fi
+sed '/^        - --kubelet-use-node-status-port$/a\
+        - --kubelet-insecure-tls
+' "$metrics" | k apply -f -
+
 ca="$(k config view --minify --flatten --raw -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')"
 for project in "${projects[@]}"; do
   namespace="$(k get namespace "$project" --ignore-not-found \

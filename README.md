@@ -116,3 +116,10 @@ The same action is available on the project page of the dashboard. It publishes 
 
 Veletta uses the [MIT License](LICENSE). The bundled htmx library uses the
 [Zero-Clause BSD license](ui/vendor/LICENSE).
+
+The dashboard refreshes resource status and namespace usage every 15 seconds.
+Open a project to see the state of each Kubernetes resource managed by Tilt. CPU is measured in
+millicores (1000m = one core) and RAM in MiB, summed across pods with samples
+in the project's namespace. Run `vlt setup` to install Metrics Server and
+grant each shared project read access to its own pod metrics. The dashboard
+shows “Metrics unavailable” until Kubernetes returns samples.

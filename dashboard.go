@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strconv"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -32,7 +33,9 @@ var brandAssets embed.FS
 
 type projectCard struct {
 	Project
-	TiltOnline bool
+	TiltOnline                   bool
+	ResourceSummary, CPU, Memory string
+	Resources                    []resourceRow
 }
 
 type dashboardPage struct {
@@ -82,17 +85,26 @@ func serveUI(addr string) error {
 		sort.Slice(all, func(i, j int) bool { return all[i].ID < all[j].ID })
 		id := r.PathValue("id")
 		page := dashboardPage{Message: message}
+		var observations sync.WaitGroup
 		for _, p := range all {
 			if id != "" && p.ID != id {
 				continue
 			}
-			card := projectCard{Project: p}
-			if p.TiltPort > 0 {
-				conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(p.TiltPort)), 150*time.Millisecond)
-				if err == nil {
-					card.TiltOnline = true
-					conn.Close()
-				}
+			page.Projects = append(page.Projects, projectCard{Project: p})
+		}
+		for i := range page.Projects {
+			card := &page.Projects[i]
+			observations.Add(1)
+			go func() { defer observations.Done(); card.observe(r.Context()) }()
+		}
+		observations.Wait()
+		partial := r.URL.Path == "/projects/"+id+"/status"
+		for i := range page.Projects {
+			card := &page.Projects[i]
+			p := card.Project
+			if partial {
+				page.Current = card
+				break
 			}
 			if id != "" {
 				if p.Namespace == "" {
@@ -106,7 +118,7 @@ func serveUI(addr string) error {
 						page.Message = e.Error()
 					}
 				}
-				page.Current = &card
+				page.Current = card
 				page.Actions = []string{"status", "start", "stop", "terminate"}
 				var custom []string
 				for action := range p.Commands {
@@ -115,14 +127,19 @@ func serveUI(addr string) error {
 				sort.Strings(custom)
 				page.Actions = append(page.Actions, custom...)
 			}
-			page.Projects = append(page.Projects, card)
 		}
 		if id != "" && page.Current == nil {
 			http.NotFound(w, r)
 			return
 		}
 		var buf bytes.Buffer
-		if err := tmpl.Execute(&buf, page); err != nil {
+		name := "dashboard"
+		var data any = page
+		if partial {
+			name = "status"
+			data = page.Current
+		}
+		if err := tmpl.ExecuteTemplate(&buf, name, data); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
@@ -133,6 +150,7 @@ func serveUI(addr string) error {
 	render := func(w http.ResponseWriter, r *http.Request) { show(w, r, "", http.StatusOK) }
 	mux.HandleFunc("GET /{$}", render)
 	mux.HandleFunc("GET /projects/{id}", render)
+	mux.HandleFunc("GET /projects/{id}/status", render)
 	mux.HandleFunc("POST /projects/{id}/routes", func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Origin") != "http://"+r.Host {
 			http.Error(w, "Open the project page to add a subdomain.", http.StatusForbidden)
