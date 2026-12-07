@@ -10,9 +10,15 @@ Run `vlt llm` to print the agent guide bundled with your installed version. It c
 
 Use `vlt PROJECT --help` to see the actions and profile commands for a registered project. Run `vlt completion --help` for shell completion instructions.
 
+## Philosophy
+
+When an AI agent changes an application, one of its most important jobs is to verify that the change works across the whole stack. A UI change, for example, can pass its component tests and still fail when a user submits a form and the API writes to the database.
+
+Veletta's goal is to let agents create a local fork of the entire application stack for that kind of verification. An agent can point a service at its worktree, run it alongside the project's other services and exercise the user flow through a local HTTPS route. If the end-to-end check fails, the agent can fix the change and rerun the same check before pushing, without waiting for CI or a remote deployment.
+
 ## Dashboard
 
-The overview shows which projects are registered and whether their Tilt sockets are listening.
+The overview shows which projects are registered and the readiness of their Kubernetes workloads.
 
 ![FY and Kannon in the local projects dashboard](docs/screenshots/projects.png)
 
@@ -118,7 +124,7 @@ Veletta uses the [MIT License](LICENSE). The bundled htmx library uses the
 [Zero-Clause BSD license](ui/vendor/LICENSE).
 
 The dashboard refreshes resource status and namespace usage every 15 seconds.
-Open a project to see the state of each Kubernetes resource managed by Tilt. CPU is measured in
+Open a project to see Deployments, StatefulSets, DaemonSets, Jobs and CronJobs directly from Kubernetes, even when Tilt is stopped. CPU is measured in
 millicores (1000m = one core) and RAM in MiB, summed across pods with samples
 in the project's namespace. Run `vlt setup` to install Metrics Server and
 grant each shared project read access to its own pod metrics. The dashboard
