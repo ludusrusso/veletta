@@ -64,6 +64,9 @@ func runProject(p Project, action string, args []string) error {
 	if err != nil {
 		return err
 	}
+	if action == "use" && (len(p.Repositories) != 0 || p.Commands[action] == nil) {
+		return r.use(args)
+	}
 	if p.Namespace != "" && action == "routes" {
 		if len(args) != 0 {
 			return errors.New("usage: satl PROJECT routes")
@@ -89,7 +92,7 @@ func runProject(p Project, action string, args []string) error {
 		if len(override) == 0 {
 			return fmt.Errorf("empty command %q", action)
 		}
-		if err = r.tool(append(slices.Clone(override), args...)...); err != nil {
+		if err = r.profileCommand(append(slices.Clone(override), args...)...); err != nil {
 			return err
 		}
 	} else {

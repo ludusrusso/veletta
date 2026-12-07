@@ -17,9 +17,18 @@ HTTPRoutes and activates their Portless HTTPS routes. During startup, the prefli
 command applies the FY mocks Service. The app pods map the mock provider
 hostnames to its ClusterIP and trust the local CA generated for the mocks.
 
-The prototype uses source builds of www and fy-server. To use different source
-checkouts, update `satl-repositories.yaml` in the prepared checkout. Set
-`FY_WWW_DIR` to the corresponding www path when running the E2E command.
+The prototype builds www and fy-server from the selected local checkouts,
+including uncommitted changes. Tilt and the E2E suite use the same selection.
+
+```sh
+satl fy-proto use
+satl fy-proto use www ~/develop/fy/www-feature
+satl fy-proto e2e e2e/tests/companies-map.spec.ts
+satl fy-proto use www --default
+```
+
+SATL stores overrides in `satl-repositories.yaml` in the prepared checkout.
+If the source checkout has a `satl-repositories.yaml`, preparation copies it.
 
 The FY database, fy-server API, NATS and NATS monitor are forwarded to localhost
 ports 25433, 25151, 24322 and 28322 respectively. The SEO tests use www directly

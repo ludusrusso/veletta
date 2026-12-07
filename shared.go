@@ -93,7 +93,7 @@ func (r *projectRuntime) shared(action string, args []string) error {
 				return err
 			}
 			if prepare := r.Commands["prepare"]; len(prepare) > 0 {
-				if err = r.tool(prepare...); err != nil {
+				if err = r.profileCommand(prepare...); err != nil {
 					return err
 				}
 			}

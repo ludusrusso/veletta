@@ -5,7 +5,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import shlex
 import shutil
 import subprocess
 import tempfile
@@ -54,10 +53,22 @@ def copy_tracked(source, target):
 def adapt_tilt(text):
     text = replace_once(text, "LOCAL_STACK_CONTEXT = 'kind-fy-local-stack'",
                         "LOCAL_STACK_CONTEXT = 'kind-satl'")
-    text = replace_once(text, """GLOBAL_CONFIG = TILT_ARGS.get('config')
-if not GLOBAL_CONFIG:
-    fail("The Local Stack needs fyls's config file. Start it with 'fyls start', or run Tilt with '-- --config <file>'.")""",
-                        "GLOBAL_CONFIG = TILT_ARGS.get('config') or 'satl-repositories.yaml'")
+    text = replace_once(text, "REPOSITORIES = STACK.get('repositories') or {}",
+                        "REPOSITORIES = read_yaml('satl.yaml').get('repositories') or {}")
+    text = remove_between(text, "config.define_string('config',", "TILT_ARGS = config.parse()")
+    text = remove_between(text, "GLOBAL_CONFIG = TILT_ARGS.get('config')", "def expand_home(")
+    text = replace_once(text, "def expand_home(", "GLOBAL_CONFIG = 'satl-repositories.yaml'\n\n\ndef expand_home(")
+    text = remove_between(text, "# A repository the config leaves out", "def load_stack(")
+    text = replace_once(text, "def load_stack(", """# Tilt watches the override file and reloads the build contexts when SATL switches checkouts.
+def load_repositories(path):
+    overrides = (read_yaml(path, default={}) or {}).get('repositories') or {}
+    return {
+        name: os.path.abspath(expand_home(overrides.get(name, spec['path'])))
+        for name, spec in REPOSITORIES.items()
+    }
+
+
+def load_stack(""")
     text = replace_once(
         text, """    fail("The Local Stack refuses the Kubernetes context '%s'. Start it with 'fyls start', " % k8s_context() +
          "or run Tilt with '--context %s'." % LOCAL_STACK_CONTEXT)""",
@@ -127,7 +138,7 @@ def with_mock_host_aliases(path, name):
     return text
 
 
-def adapt_files(checkout, source):
+def adapt_files(checkout):
     tiltfile = checkout / "Tiltfile"
     tiltfile.write_text(adapt_tilt(tiltfile.read_text()))
 
@@ -165,25 +176,26 @@ def adapt_files(checkout, source):
             text = text.replace(old, new)
         path.write_text(text)
 
-    # Resolve siblings from the original stack checkout so the prototype can live anywhere.
-    www = source.parent / "www.farmaceuticayounger.science"
-    repositories = {"www": str(www), "fy-server": str(source.parent / "fy-server")}
-    (checkout / "satl-repositories.yaml").write_text(
-        json.dumps({"repositories": repositories}, indent=2) + "\n"
-    )
-
     e2e = checkout / "scripts/e2e.sh"
     text = replace_once(
         e2e.read_text(), 'cd "$root"', 'cd "$root"\n'
-        f'default_www_dir={shlex.quote(str(www))}\n'
         'export FYLS_CONTEXT=kind-satl\n'
         'export FY_WWW_ORIGIN=http://127.0.0.1:23000\n'
-        'export FY_WWW_DIR="${FY_WWW_DIR:-$default_www_dir}"',
+        'export FY_WWW_DIR="${SATL_REPO_WWW:-${FY_WWW_DIR:?run E2E through satl fy-proto e2e}}"',
     )
     e2e.write_text(
-        text.replace("run 'fyls start --wait', then 'fyls status'", "start FY through SATL")
+        text.replace("# `fyls test` runs it after checking that the stack is ready, and sets FY_WWW_DIR to the www checkout in use\n"
+                     "# and FYLS_CONTEXT to the Local Stack's context.",
+                     "# SATL supplies the selected www checkout through SATL_REPO_WWW.")
+            .replace("run 'fyls start --wait', then 'fyls status'", "start FY through SATL")
             .replace("See 'fyls logs seed', or run 'fyls reset'.", "Check the seed resource in Tilt.")
     )
+
+    companies_map = checkout / "e2e/tests/companies-map.spec.ts"
+    companies_map.write_text(replace_once(
+        companies_map.read_text(), "run the E2E Suite through fyls test",
+        "run the E2E Suite through satl fy-proto e2e",
+    ))
 
     seo = checkout / "e2e/tests/seo.spec.ts"
     text = replace_once(
@@ -249,8 +261,17 @@ def main():
             checkout = Path(temp) / "checkout"
             checkout.mkdir()
             copy_tracked(source, checkout)
-            adapt_files(checkout, source)
-            shutil.copyfile(Path(__file__).with_name("satl.yaml"), checkout / "satl.yaml")
+            adapt_files(checkout)
+            profile = Path(__file__).with_name("satl.yaml").read_text()
+            for directory in ("www.farmaceuticayounger.science", "fy-server"):
+                relative_path = os.path.relpath(source.parent / directory, destination)
+                profile = replace_once(profile, f"path: ../{directory}",
+                                       f"path: {json.dumps(relative_path, ensure_ascii=False)}")
+            (checkout / "satl.yaml").write_text(profile)
+
+            overrides = source / "satl-repositories.yaml"
+            if overrides.is_file():
+                shutil.copyfile(overrides, checkout / overrides.name)
             os.rename(checkout, destination)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"prepare FY: {error}\n")

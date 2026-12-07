@@ -5,5 +5,14 @@ namespace: kannon
 tiltPort: 11451
 tiltHostname: tilt-proto.kannon.localhost
 readyResources: [db, nats, core, console]
+repositories:
+  kannon:
+    path: ../kannon
+    marker: examples/docker-compose/kannon.yaml
+    resources: [core]
+  kannon-ui:
+    path: ../kannon-ui
+    marker: scripts/seed-local.ts
+    resources: [console]
 commands:
   smoke: [./smoke]

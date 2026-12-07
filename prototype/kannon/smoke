@@ -2,10 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-curl --fail --silent --show-error --output /dev/null \
+curl --retry 5 --retry-all-errors --retry-max-time 15 --fail --silent --show-error --output /dev/null \
   -H "Authorization: Bearer $(cat .state/token)" \
   https://api-proto.kannon.localhost/v1/domains/demo.kannon.test
-curl --fail --silent --show-error --output /dev/null \
+curl --retry 5 --retry-all-errors --retry-max-time 15 --fail --silent --show-error --output /dev/null \
   -H 'Origin: https://console-proto.kannon.localhost' -H 'Content-Type: application/json' \
   --data '{"email":"dev@kannon.test","password":"local-dev-password"}' \
   https://console-proto.kannon.localhost/api/auth/sign-in/email

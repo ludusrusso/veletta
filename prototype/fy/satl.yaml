@@ -16,6 +16,15 @@ readyResources:
   - seed-assets
   - seed
   - www
+repositories:
+  www:
+    path: ../www.farmaceuticayounger.science
+    marker: next.config.mjs
+    resources: [www]
+  fy-server:
+    path: ../fy-server
+    marker: go.mod
+    resources: [fy-server-compile, fy-server]
 commands:
   prepare: [kubectl, --context, kind-satl, --namespace, fy, apply, -f, k8s/mocks-service.yaml]
   e2e: [scripts/e2e.sh]

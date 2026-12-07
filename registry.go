@@ -16,17 +16,18 @@ import (
 )
 
 type Project struct {
-	TiltHostname   string              `json:"tiltHostname,omitempty" yaml:"tiltHostname,omitempty"`
-	Namespace      string              `json:"namespace,omitempty" yaml:"namespace,omitempty"`
-	ReadyResources []string            `json:"readyResources,omitempty" yaml:"readyResources,omitempty"`
-	KindConfig     string              `json:"kindConfig,omitempty" yaml:"kindConfig,omitempty"`
-	Links          map[string]string   `json:"links,omitempty" yaml:"links,omitempty"`
-	ID             string              `json:"id" yaml:"id"`
-	Root           string              `json:"root" yaml:"root"`
-	Cluster        string              `json:"cluster" yaml:"cluster"`
-	TiltPort       int                 `json:"tiltPort" yaml:"tiltPort"`
-	Routes         map[string]int      `json:"routes,omitempty" yaml:"routes,omitempty"`
-	Commands       map[string][]string `json:"commands,omitempty" yaml:"commands,omitempty"`
+	Repositories   map[string]Repository `json:"repositories,omitempty" yaml:"repositories,omitempty"`
+	TiltHostname   string                `json:"tiltHostname,omitempty" yaml:"tiltHostname,omitempty"`
+	Namespace      string                `json:"namespace,omitempty" yaml:"namespace,omitempty"`
+	ReadyResources []string              `json:"readyResources,omitempty" yaml:"readyResources,omitempty"`
+	KindConfig     string                `json:"kindConfig,omitempty" yaml:"kindConfig,omitempty"`
+	Links          map[string]string     `json:"links,omitempty" yaml:"links,omitempty"`
+	ID             string                `json:"id" yaml:"id"`
+	Root           string                `json:"root" yaml:"root"`
+	Cluster        string                `json:"cluster" yaml:"cluster"`
+	TiltPort       int                   `json:"tiltPort" yaml:"tiltPort"`
+	Routes         map[string]int        `json:"routes,omitempty" yaml:"routes,omitempty"`
+	Commands       map[string][]string   `json:"commands,omitempty" yaml:"commands,omitempty"`
 }
 
 var labelPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
@@ -170,8 +171,11 @@ func validate(p Project) error {
 			}
 		}
 	}
+	if err := validateRepositories(p); err != nil {
+		return err
+	}
 	for k, cmd := range p.Commands {
-		if !labelPattern.MatchString(k) || k == "route" || len(cmd) == 0 || cmd[0] == "" {
+		if !labelPattern.MatchString(k) || k == "route" || (k == "use" && len(p.Repositories) > 0) || len(cmd) == 0 || cmd[0] == "" {
 			return fmt.Errorf("invalid command %q", k)
 		}
 	}

@@ -1,12 +1,33 @@
 if k8s_context() != 'kind-satl':
     fail('Use satl kannon-proto start to select the shared local cluster')
 
-core = '.sources/kannon'
-ui = '.sources/kannon-ui'
+repositories = read_yaml('satl.yaml')['repositories']
+overrides = read_yaml('satl-repositories.yaml', default={}).get('repositories', {})
+
+def checkout(name):
+    path = overrides.get(name, repositories[name]['path'])
+    if path.startswith('~/'):
+        return os.path.join(os.getenv('HOME'), path[2:])
+    return path
+
+core = checkout('kannon')
+ui = checkout('kannon-ui')
+
 docker_build('kannon-proto-core', core)
-docker_build('kannon-proto-ui', ui, target='runner')
+ui_dockerfile = str(read_file(ui + '/Dockerfile'))
+ui_build = '\nRUN pnpm run build\n'
+if ui_build not in ui_dockerfile:
+    fail('The Kannon UI Dockerfile must contain RUN pnpm run build')
+
+# Add the prototype hostname inside the image build, leaving the checkout untouched.
+allow_prototype_login = """
+RUN sed -i '/console-proto[.]kannon[.]localhost/! s/"localhost",/"localhost", "console-proto.kannon.localhost",/' src/server/auth/local-login.ts
+"""
+docker_build('kannon-proto-ui', ui, target='runner',
+             dockerfile_contents=ui_dockerfile.replace(ui_build, allow_prototype_login + ui_build, 1))
 docker_build('kannon-proto-ui-seed', ui, target='seed',
-             dockerfile_contents=str(read_file(ui + '/Dockerfile')) +
+             only=['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'scripts/seed-local.ts'],
+             dockerfile_contents=ui_dockerfile +
                  '\nFROM deps AS seed\nCOPY scripts/seed-local.ts scripts/seed-local.ts\n')
 
 def metadata(name):

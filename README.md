@@ -43,6 +43,20 @@ I due `prepare` creano nuove directory. Su un Mac già configurato bastano i com
 
 I processi Tilt usano kubeconfig distinti. Le NetworkPolicy permettono traffico fra pod dello stesso progetto, accesso al DNS e ingresso dal gateway. Le route applicative appartengono al namespace del progetto. Ogni listener Envoy accetta route dal namespace assegnato. Gli script Tilt girano come utente macOS e richiedono checkout fidati. In questa versione il bootstrap prevede esplicitamente FY e Kannon.
 
+## Cambiare worktree
+
+`use` elenca i repository del progetto, i checkout attivi e le risorse Tilt che li usano. Un cambio vale per tutte le risorse di quel repository. Per esempio, la console Kannon e il suo container di inizializzazione usano entrambi il checkout di `kannon-ui`.
+
+```sh
+satl kannon-proto use
+satl kannon-proto use kannon-ui ~/worktrees/kannon-ui-feature && satl kannon-proto smoke
+satl kannon-proto use kannon-ui --default
+```
+
+Con lo stack acceso, Tilt rilegge la selezione e usa direttamente i file del worktree, incluse le modifiche locali. La CLI attende le risorse indicate. Con lo stack spento salva la scelta per il prossimo avvio. Se il deploy fallisce, il percorso resta selezionato per poter correggere il checkout o tornare a `--default`.
+
+Nel profilo `satl.yaml`, ogni voce di `repositories` contiene `path` (il checkout predefinito), `resources` (nomi delle risorse Tilt interessate) e un eventuale `marker` (file atteso nel checkout). Il Tiltfile legge quei percorsi applicando le selezioni locali di `satl-repositories.yaml`. I comandi del profilo ricevono il percorso effettivo in variabili come `SATL_REPO_KANNON_UI` e `SATL_REPO_WWW`.
+
 ## Registrare un progetto con cluster dedicato
 
 Per FY, RedCarbon e Kannon vedi [i profili e le loro differenze](examples/README.md). La CLI legge il profilo YAML alla registrazione. I profili JSON esistenti restano compatibili. Il checkout deve contenere un Tiltfile. Il percorso `root` è relativo al profilo, oppure passa un percorso esplicito come secondo argomento di `register`. Il registro e lo stato privato sono in `~/.satl`; imposta `SATL_HOME` per isolarli.

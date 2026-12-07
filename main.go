@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"strconv"
+	"syscall"
 )
 
 const usage = `satl
@@ -15,6 +16,7 @@ satl setup
 satl register CHECKOUT | PROFILE.yaml [CHECKOUT]
 satl list [--json]
 satl PROJECT start | stop | terminate --yes | status
+satl PROJECT use [REPOSITORY PATH | REPOSITORY --default]
 satl PROJECT COMMAND [ARGS...]
 satl PROJECT routes
 satl PROJECT route LABEL PORT (dedicated cluster)
@@ -97,9 +99,14 @@ func cli(args []string) error {
 		if err != nil {
 			return err
 		}
-		return runProject(list[i], action, args[2:])
+		p := list[i]
+		execute := func() error { return runProject(p, action, args[2:]) }
+		if len(p.Repositories) > 0 && p.Commands[action] != nil && action != "start" && action != "stop" && action != "terminate" {
+			return withLockMode("project-"+id, syscall.LOCK_SH, execute)
+		}
+		return execute()
 	}
-	if action == "start" || action == "stop" || action == "terminate" {
+	if (action == "use" && len(args) > 2) || action == "start" || action == "stop" || action == "terminate" {
 		return withLock("project-"+id, run)
 	}
 	return run()
