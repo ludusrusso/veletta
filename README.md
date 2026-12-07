@@ -2,11 +2,11 @@
 
 <img src="ui/brand/veletta-marchio.svg" alt="Veletta" width="320">
 
-Cambia worktree. Stack e test ti seguono.
+Switch worktrees. Your stack and tests follow.
 
-Una CLI Go per gestire più progetti Tilt sullo stesso Mac. Il comando predefinito è `vlt`. Il registro conserva l'associazione fra un identificatore breve, il checkout, il cluster Kind, la porta Tilt e le route HTTPS. La dashboard legge il registro anche quando Docker è spento.
+Veletta is a Go CLI for running several Tilt projects on the same Mac. The command is `vlt`. Its registry maps a short project ID to a checkout, a Kind cluster, a Tilt port and HTTPS routes. The dashboard reads the registry even when Docker is not running.
 
-## Installazione
+## Installation
 
 ```sh
 make install
@@ -14,19 +14,19 @@ vlt list
 vlt service install
 ```
 
-Serve Go 1.24 o successivo. Il Makefile installa in `~/.local/bin`, che deve essere nel PATH. Il servizio launchd dell'utente apre la dashboard su http://127.0.0.1:17640 e riparte al login. Per chiuderlo e rimuoverlo dal login usa `vlt service uninstall`. In alternativa `vlt serve 127.0.0.1:17641` lo avvia in primo piano.
+Veletta requires Go 1.24 or later. The Makefile installs the binary in `~/.local/bin`, which must be on your `PATH`. The per-user launchd service serves the dashboard at http://127.0.0.1:17640 and restarts it at login. To stop the service and remove it from login, run `vlt service uninstall`. To run the dashboard in the foreground instead, use `vlt serve 127.0.0.1:17641`.
 
-Se aggiorni da `satl` e avevi installato il servizio al login, dopo `make install` esegui `vlt service uninstall` e poi `vlt service install` per puntarlo al nuovo binario. Il registro esistente in `~/.satl` viene riutilizzato.
+If you are upgrading from `satl` and installed the login service, run `vlt service uninstall` and then `vlt service install` after `make install` so that the service points to the new binary. Veletta reuses the existing registry in `~/.satl`.
 
-## Prototipo condiviso per FY e Kannon
+## Shared prototype for FY and Kannon
 
-Il comando `vlt setup` prepara il cluster kind `satl` sul Mac, con Envoy Gateway e due namespace, `fy` e `kannon`. Richiede Docker, kind, kubectl, Tilt, Portless e il proxy HTTPS locale già configurato. La prima installazione scarica il controller Envoy verificandone il checksum. Il traffico segue questo percorso:
+`vlt setup` creates a Kind cluster named `satl` on your Mac, with Envoy Gateway and two namespaces, `fy` and `kannon`. It requires Docker, Kind, kubectl, Tilt, Portless, and a configured local HTTPS proxy. The first run downloads the Envoy Gateway controller and verifies its checksum. Traffic flows like this:
 
 ```text
 browser → Portless HTTPS → 127.0.0.1:18180 → Envoy → HTTPRoute → Service
 ```
 
-Dalla radice della repo, su un Mac con i checkout originali:
+From the repository root, on a Mac with the original checkouts:
 
 ```sh
 make install
@@ -41,17 +41,17 @@ vlt fy-proto e2e
 vlt kannon-proto smoke
 ```
 
-Il profilo di ogni checkout è `satl.yaml`. Gli hostname pubblici e i backend sono dichiarati nelle `HTTPRoute` del namespace. `vlt PROJECT routes` elenca gli URL. Durante lo sviluppo il servizio dashboard aggiorna gli alias Portless dalle route accettate dal Gateway. La UI Tilt gira sul Mac e può avere un hostname dedicato tramite `tiltHostname`.
+Each checkout has its profile in `satl.yaml`. Public hostnames and backends are declared in the `HTTPRoute` resources of the project namespace. `vlt PROJECT routes` lists the URLs. While the stack runs, the dashboard service updates the Portless aliases from the routes the Gateway has accepted. The Tilt UI runs on the Mac and can get its own hostname through `tiltHostname`.
 
-I due `prepare` creano nuove directory. Su un Mac già configurato bastano i comandi dei progetti registrati. FY usa gli URL di sviluppo abituali, quindi va avviato con lo stack FY originale spento. Kannon usa alias distinti, tra cui `https://console-proto.kannon.localhost`, per consentire l'uso simultaneo del vecchio stack.
+Both `prepare` scripts create new directories. On a Mac that is already set up, the commands of the registered projects are all you need. FY uses its usual development URLs, so stop the original FY stack before starting it. Kannon uses separate aliases, such as `https://console-proto.kannon.localhost`, so it can run alongside the old stack.
 
-`start` attende le risorse Tilt dichiarate nel profilo. `status --json` riporta le risorse ancora in attesa. `stop` ferma Tilt e porta a zero le repliche dei Deployment e StatefulSet del progetto, conservando PVC e numero di repliche per il riavvio. `terminate --yes` cancella il namespace e i relativi dati. Il successivo start ricrea il namespace. La dashboard resta su http://127.0.0.1:17640.
+`start` waits for the Tilt resources listed in the profile. `status --json` reports the resources that are not ready yet. `stop` stops Tilt and scales the project's Deployments and StatefulSets to zero, keeping PVCs and replica counts for the next start. `terminate --yes` deletes the namespace and its data. The next `start` recreates the namespace. The dashboard stays available at http://127.0.0.1:17640.
 
-I processi Tilt usano kubeconfig distinti. Le NetworkPolicy permettono traffico fra pod dello stesso progetto, accesso al DNS e ingresso dal gateway. Le route applicative appartengono al namespace del progetto. Ogni listener Envoy accetta route dal namespace assegnato. Gli script Tilt girano come utente macOS e richiedono checkout fidati. In questa versione il bootstrap prevede esplicitamente FY e Kannon.
+Each Tilt process uses its own kubeconfig. NetworkPolicies allow traffic between pods of the same project, DNS lookups, and ingress from the Gateway. Application routes belong to the project namespace, and each Envoy listener accepts routes only from its assigned namespace. Tilt scripts run as your macOS user, so only use trusted checkouts. In this version, the bootstrap supports FY and Kannon explicitly.
 
-## Cambiare worktree
+## Switching worktrees
 
-`use` elenca i repository del progetto, i checkout attivi e le risorse Tilt che li usano. Un cambio vale per tutte le risorse di quel repository. Per esempio, la console Kannon e il suo container di inizializzazione usano entrambi il checkout di `kannon-ui`.
+`use` lists the project's repositories, their active checkouts and the Tilt resources that use them. A switch applies to every resource of that repository. For example, the Kannon console and its init container both use the `kannon-ui` checkout.
 
 ```sh
 vlt kannon-proto use
@@ -59,17 +59,17 @@ vlt kannon-proto use kannon-ui ~/worktrees/kannon-ui-feature && vlt kannon-proto
 vlt kannon-proto use kannon-ui --default
 ```
 
-Con lo stack acceso, Tilt rilegge la selezione e usa direttamente i file del worktree, incluse le modifiche locali. La CLI attende le risorse indicate. Con lo stack spento salva la scelta per il prossimo avvio. Se il deploy fallisce, il percorso resta selezionato per poter correggere il checkout o tornare a `--default`.
+When the stack is running, Tilt reloads the selection and uses the worktree files directly, including uncommitted changes, and the CLI waits for the affected resources. When the stack is stopped, the CLI saves the selection for the next start. If the deployment fails, the path stays selected so you can fix the checkout or go back with `--default`.
 
-Nel profilo `satl.yaml`, ogni voce di `repositories` contiene `path` (il checkout predefinito), `resources` (nomi delle risorse Tilt interessate) e un eventuale `marker` (file atteso nel checkout). Il Tiltfile legge quei percorsi applicando le selezioni locali di `satl-repositories.yaml`. I comandi del profilo ricevono il percorso effettivo in variabili come `SATL_REPO_KANNON_UI` e `SATL_REPO_WWW`.
+In the `satl.yaml` profile, each entry under `repositories` has a `path` (the default checkout), `resources` (the affected Tilt resources) and an optional `marker` (a file that must exist in the checkout). The Tiltfile reads those paths and applies the local selections from `satl-repositories.yaml`. Profile commands receive the effective paths in variables such as `SATL_REPO_KANNON_UI` and `SATL_REPO_WWW`.
 
-## Registrare un progetto con cluster dedicato
+## Registering a project with a dedicated cluster
 
-La CLI legge il profilo YAML alla registrazione. Accetta anche profili JSON. Il checkout deve contenere un Tiltfile. Il percorso `root` è relativo al profilo, oppure passa un percorso esplicito come secondo argomento di `register`. Il registro e lo stato privato sono in `~/.satl`; imposta `SATL_HOME` per isolarli.
+The CLI reads the YAML profile when you register a project. JSON profiles are also accepted. The checkout must contain a Tiltfile. The `root` path is relative to the profile; alternatively, pass an explicit checkout path as the second argument to `register`. The registry and private state live in `~/.satl`; set `SATL_HOME` to keep them somewhere else.
 
-Per fornire a Kind porte esposte, mount o una topologia personalizzata, indica nel profilo un file `kindConfig` relativo al checkout.
+To give Kind exposed ports, mounts or a custom topology, set `kindConfig` in the profile to a file relative to the checkout.
 
-Un nuovo progetto usa il ciclo di vita incluso e può aggiungere comandi passando l'eseguibile e i suoi argomenti. L'esecuzione parte dalla radice del checkout. Ogni progetto deve avere un cluster e una porta Tilt distinti. Un esempio completo si trova in [examples/native](examples/native).
+A new project uses the built-in lifecycle and can add commands, each given as an executable followed by its arguments. Commands run from the checkout root. Each project needs its own cluster and Tilt port. See [examples/native](examples/native) for a complete example.
 
 ```sh
 vlt register examples/native
@@ -79,14 +79,14 @@ vlt demo e2e
 vlt demo stop
 ```
 
-L'esempio richiede Docker, Kind, Tilt, Python 3 e Portless con il proxy HTTPS attivo e la sua CA attendibile. Il Tiltfile crea un namespace nel cluster e avvia un piccolo server HTTP locale. La route HTTPS inoltra le richieste a quel server. `start` attende l'API Tilt. La disponibilità delle singole risorse dipende dal Tiltfile, quindi il comando e2e può essere ripetuto quando il server è pronto.
+The example requires Docker, Kind, Tilt, Python 3, and Portless with its HTTPS proxy running and its CA trusted. The Tiltfile creates a namespace in the cluster and starts a small local HTTP server, and the HTTPS route forwards requests to that server. `start` waits for the Tilt API. Readiness of individual resources depends on the Tiltfile, so you may need to rerun the e2e command once the server is ready.
 
-`stop` ferma Tilt e sospende i nodi Kind conservando i volumi. `start` li riavvia. `terminate --yes` elimina il cluster. I nomi `start`, `stop`, `status` e `terminate` sono riservati a Veletta in tutti i profili. Le vecchie registrazioni che ridefiniscono uno di questi comandi sono disattivate. Per riutilizzare un identificatore, registra un profilo nativo con quel nome.
+`stop` stops Tilt and the Kind node containers, keeping their volumes. `start` starts them again. `terminate --yes` deletes the cluster. In every profile, `start`, `stop`, `status` and `terminate` are reserved for Veletta. Older registrations that override any of these commands are disabled. To reuse such an ID, register a native profile with that name.
 
-## Aggiungere un sottodominio nei profili con cluster dedicato
+## Adding a subdomain to a dedicated-cluster profile
 
 ```sh
 vlt demo route preview 18791
 ```
 
-La stessa operazione è disponibile nella scheda progetto della dashboard. Pubblica subito https://preview.demo.localhost tramite Portless, salva la route e la ripristina al prossimo start. Il servizio a monte deve ascoltare sulla porta locale indicata. I link di un profilo sotto `links` aprono gli indirizzi HTTPS già gestiti dal progetto. I comandi in `commands` sono eseguiti dalla CLI e mostrano direttamente output, errori e codice di uscita agli agenti.
+The same action is available on the project page of the dashboard. It publishes https://preview.demo.localhost through Portless right away, saves the route and restores it on the next start. The upstream service must listen on the given local port. Entries under `links` in a profile open HTTPS addresses that the project already manages. The CLI runs the entries under `commands` and passes their output, errors and exit code straight through to agents.
