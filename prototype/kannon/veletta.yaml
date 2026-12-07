@@ -1,4 +1,4 @@
-id: kannon-proto
+id: kannon
 root: .
 cluster: satl
 namespace: kannon

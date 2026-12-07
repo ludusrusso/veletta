@@ -32,16 +32,16 @@ From the repository root, on a Mac with the original checkouts:
 make install
 vlt setup
 prototype/fy/prepare.py ~/develop/fy/fy-local-stack ~/develop/fy/fy-satl
-prototype/kannon/prepare ~/develop/kannon/k-home/local-stack ~/develop/kannon/kannon-satl
+prototype/kannon/prepare ~/develop/kannon/kannon-local-stack ~/develop/kannon/kannon-satl
 vlt register ~/develop/fy/fy-satl
 vlt register ~/develop/kannon/kannon-satl
-vlt fy-proto start
-vlt kannon-proto start
-vlt fy-proto e2e
-vlt kannon-proto smoke
+vlt fy start
+vlt kannon start
+vlt fy e2e
+vlt kannon smoke
 ```
 
-Each checkout has its profile in `satl.yaml`. Public hostnames and backends are declared in the `HTTPRoute` resources of the project namespace. `vlt PROJECT routes` lists the URLs. While the stack runs, the dashboard service updates the Portless aliases from the routes the Gateway has accepted. The Tilt UI runs on the Mac and can get its own hostname through `tiltHostname`.
+Each checkout has its profile in `veletta.yaml`. Public hostnames and backends are declared in the `HTTPRoute` resources of the project namespace. `vlt PROJECT routes` lists the URLs. While the stack runs, the dashboard service updates the Portless aliases from the routes the Gateway has accepted. The Tilt UI runs on the Mac and can get its own hostname through `tiltHostname`.
 
 Both `prepare` scripts create new directories. On a Mac that is already set up, the commands of the registered projects are all you need. FY uses its usual development URLs, so stop the original FY stack before starting it. Kannon uses separate aliases, such as `https://console-proto.kannon.localhost`, so it can run alongside the old stack.
 
@@ -54,14 +54,14 @@ Each Tilt process uses its own kubeconfig. NetworkPolicies allow traffic between
 `use` lists the project's repositories, their active checkouts and the Tilt resources that use them. A switch applies to every resource of that repository. For example, the Kannon console and its init container both use the `kannon-ui` checkout.
 
 ```sh
-vlt kannon-proto use
-vlt kannon-proto use kannon-ui ~/worktrees/kannon-ui-feature && vlt kannon-proto smoke
-vlt kannon-proto use kannon-ui --default
+vlt kannon use
+vlt kannon use kannon-ui ~/worktrees/kannon-ui-feature && vlt kannon smoke
+vlt kannon use kannon-ui --default
 ```
 
 When the stack is running, Tilt reloads the selection and uses the worktree files directly, including uncommitted changes, and the CLI waits for the affected resources. When the stack is stopped, the CLI saves the selection for the next start. If the deployment fails, the path stays selected so you can fix the checkout or go back with `--default`.
 
-In the `satl.yaml` profile, each entry under `repositories` has a `path` (the default checkout), `resources` (the affected Tilt resources) and an optional `marker` (a file that must exist in the checkout). The Tiltfile reads those paths and applies the local selections from `satl-repositories.yaml`. Profile commands receive the effective paths in variables such as `SATL_REPO_KANNON_UI` and `SATL_REPO_WWW`.
+In the `veletta.yaml` profile, each entry under `repositories` has a `path` (the default checkout), `resources` (the affected Tilt resources) and an optional `marker` (a file that must exist in the checkout). The Tiltfile reads those paths and applies the local selections from `satl-repositories.yaml`. Profile commands receive the effective paths in variables such as `SATL_REPO_KANNON_UI` and `SATL_REPO_WWW`.
 
 ## Registering a project with a dedicated cluster
 

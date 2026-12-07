@@ -24,6 +24,9 @@ var dashboardHTML string
 //go:embed ui/dashboard.css
 var dashboardCSS string
 
+//go:embed ui/vendor/htmx.min.js
+var htmxJS []byte
+
 //go:embed ui/brand/*.svg
 var brandAssets embed.FS
 
@@ -61,6 +64,10 @@ func serveUI(addr string) error {
 	var mux http.ServeMux
 	mux.HandleFunc("GET /brand/{asset}", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, brandAssets, "ui/brand/"+r.PathValue("asset"))
+	})
+	mux.HandleFunc("GET /htmx.min.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Write(htmxJS)
 	})
 	mux.HandleFunc("GET /dashboard.css", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
@@ -143,6 +150,10 @@ func serveUI(addr string) error {
 			show(w, r, err.Error(), http.StatusBadRequest)
 			return
 		}
+		if r.Header.Get("HX-Request") == "true" {
+			show(w, r, "", http.StatusOK)
+			return
+		}
 		http.Redirect(w, r, "/projects/"+r.PathValue("id"), http.StatusSeeOther)
 	})
 	boundPort := strconv.Itoa(listener.Addr().(*net.TCPAddr).Port)
@@ -158,7 +169,7 @@ func serveUI(addr string) error {
 				http.Error(w, "Invalid dashboard host.", http.StatusForbidden)
 				return
 			}
-			w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+			w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			w.Header().Set("Cache-Control", "no-store")
 			mux.ServeHTTP(w, r)

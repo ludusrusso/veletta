@@ -33,16 +33,19 @@ staging=$(mktemp -d "$parent/.kannon-proto.XXXXXX")
 trap 'rm -rf -- "$staging"' EXIT
 
 cp "$prototype"/{Tiltfile,routes.yaml,smoke} "$staging/"
+profile="$original/veletta.yaml"
+[[ -f "$profile" ]] || profile="$prototype/veletta.yaml"
 KANNON_PROFILE_CORE="$core" KANNON_PROFILE_UI="$ui" awk '
   function yaml_path(path, quote) {
     quote = sprintf("%c", 39)
     gsub(quote, quote quote, path)
     return "    path: " quote path quote
   }
+  $0 == "root: ../kannon-satl" { $0 = "root: ." }
   $0 == "    path: ../kannon" { $0 = yaml_path(ENVIRON["KANNON_PROFILE_CORE"]) }
   $0 == "    path: ../kannon-ui" { $0 = yaml_path(ENVIRON["KANNON_PROFILE_UI"]) }
   { print }
-' "$prototype/satl.yaml" > "$staging/satl.yaml"
+' "$profile" > "$staging/veletta.yaml"
 cp "$original/seed-domain.mjs" "$staging/"
 sed -E \
   -e 's/^(metadata: \{name: [a-z-]+)\}/\1, namespace: kannon}/' \
@@ -58,4 +61,4 @@ sed -E \
   openssl rand -hex 32 > "$staging/.state/auth-secret"
 )
 mv "$staging" "$destination"
-echo "$destination/satl.yaml"
+echo "$destination/veletta.yaml"

@@ -72,7 +72,7 @@ func TestRegisterYAMLCheckout(t *testing.T) {
 		t.Fatal(err)
 	}
 	profile := []byte("id: sample\nnamespace: fy\ncluster: satl\ntiltPort: 11351\nreadyResources: [api]\n")
-	path := filepath.Join(dir, "satl.yaml")
+	path := filepath.Join(dir, "veletta.yaml")
 	if err := os.WriteFile(path, profile, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestLegacyRegistrationIsInactiveUntilReplaced(t *testing.T) {
 			t.Fatalf("legacy command ran: %s", name)
 		}
 	}
-	profile := filepath.Join(root, "satl.yaml")
+	profile := filepath.Join(root, "veletta.yaml")
 	for _, port := range []int{18001, 18003} {
 		data := fmt.Sprintf("id: old\ncluster: replacement\ntiltPort: %d\ncommands: {smoke: [touch, native-tested]}\n", port)
 		if err := os.WriteFile(profile, []byte(data), 0600); err != nil {

@@ -120,7 +120,7 @@ func (r *projectRuntime) profileCommand(argv ...string) error {
 
 func (r *projectRuntime) use(args []string) error {
 	if len(r.Repositories) == 0 {
-		return fmt.Errorf("project %s declares no repositories in satl.yaml", r.ID)
+		return fmt.Errorf("project %s declares no repositories in veletta.yaml", r.ID)
 	}
 	s, err := r.selections()
 	if err != nil {

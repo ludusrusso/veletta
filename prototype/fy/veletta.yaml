@@ -1,4 +1,4 @@
-id: fy-proto
+id: fy
 root: .
 cluster: satl
 namespace: fy

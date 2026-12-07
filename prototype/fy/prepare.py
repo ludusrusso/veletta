@@ -54,7 +54,7 @@ def adapt_tilt(text):
     text = replace_once(text, "LOCAL_STACK_CONTEXT = 'kind-fy-local-stack'",
                         "LOCAL_STACK_CONTEXT = 'kind-satl'")
     text = replace_once(text, "REPOSITORIES = STACK.get('repositories') or {}",
-                        "REPOSITORIES = read_yaml('satl.yaml').get('repositories') or {}")
+                        "REPOSITORIES = read_yaml('veletta.yaml').get('repositories') or {}")
     text = remove_between(text, "config.define_string('config',", "TILT_ARGS = config.parse()")
     text = remove_between(text, "GLOBAL_CONFIG = TILT_ARGS.get('config')", "def expand_home(")
     text = replace_once(text, "def expand_home(", "GLOBAL_CONFIG = 'satl-repositories.yaml'\n\n\ndef expand_home(")
@@ -181,7 +181,7 @@ def adapt_files(checkout):
         e2e.read_text(), 'cd "$root"', 'cd "$root"\n'
         'export FYLS_CONTEXT=kind-satl\n'
         'export FY_WWW_ORIGIN=http://127.0.0.1:23000\n'
-        'export FY_WWW_DIR="${SATL_REPO_WWW:-${FY_WWW_DIR:?run E2E through vlt fy-proto e2e}}"',
+        'export FY_WWW_DIR="${SATL_REPO_WWW:-${FY_WWW_DIR:?run E2E through vlt fy e2e}}"',
     )
     e2e.write_text(
         text.replace("# `fyls test` runs it after checking that the stack is ready, and sets FY_WWW_DIR to the www checkout in use\n"
@@ -194,7 +194,7 @@ def adapt_files(checkout):
     companies_map = checkout / "e2e/tests/companies-map.spec.ts"
     companies_map.write_text(replace_once(
         companies_map.read_text(), "run the E2E Suite through fyls test",
-        "run the E2E Suite through vlt fy-proto e2e",
+        "run the E2E Suite through vlt fy e2e",
     ))
 
     seo = checkout / "e2e/tests/seo.spec.ts"
@@ -262,12 +262,16 @@ def main():
             checkout.mkdir()
             copy_tracked(source, checkout)
             adapt_files(checkout)
-            profile = Path(__file__).with_name("satl.yaml").read_text()
+            profile_path = source / "veletta.yaml"
+            if profile_path.is_file():
+                profile = replace_once(profile_path.read_text(), "root: ../fy-satl\n", "root: .\n")
+            else:
+                profile = Path(__file__).with_name("veletta.yaml").read_text()
             for directory in ("www.farmaceuticayounger.science", "fy-server"):
                 relative_path = os.path.relpath(source.parent / directory, destination)
                 profile = replace_once(profile, f"path: ../{directory}",
                                        f"path: {json.dumps(relative_path, ensure_ascii=False)}")
-            (checkout / "satl.yaml").write_text(profile)
+            (checkout / "veletta.yaml").write_text(profile)
 
             overrides = source / "satl-repositories.yaml"
             if overrides.is_file():

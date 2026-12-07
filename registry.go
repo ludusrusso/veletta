@@ -211,7 +211,7 @@ func register(path, checkout string) error {
 		return err
 	}
 	if info.IsDir() {
-		path = filepath.Join(path, "satl.yaml")
+		path = filepath.Join(path, "veletta.yaml")
 	}
 	f, err := os.Open(path)
 	if err != nil {
