@@ -4,7 +4,7 @@
 
 Switch worktrees. Your stack and tests follow.
 
-Veletta is a Go CLI for running several Tilt projects on the same Mac. The command is `vlt`. Its registry maps a short project ID to a checkout, a Kind cluster, a Tilt port and HTTPS routes. The dashboard reads the registry even when Docker is not running.
+Veletta is a Go CLI for running several local Tilt projects. The command is `vlt`. Its registry maps a short project ID to a checkout, a Kind cluster, a Tilt port and HTTPS routes. The dashboard reads the registry even when Docker is not running.
 
 Run `vlt llm` to print the agent guide bundled with your installed version. It covers project discovery, startup, worktree selection and running project checks. The source is [llm.txt](llm.txt).
 
@@ -26,21 +26,22 @@ Open a project to find its HTTPS routes and available CLI commands.
 make install
 vlt list
 vlt service install
+vlt service status
 ```
 
-Veletta requires Go 1.24 or later. The Makefile installs the binary in `~/.local/bin`, which must be on your `PATH`. The per-user launchd service serves the dashboard at http://127.0.0.1:17640 and restarts it at login. To stop the service and remove it from login, run `vlt service uninstall`. To run the dashboard in the foreground instead, use `vlt serve 127.0.0.1:17641`.
+Veletta requires Go 1.24 or later. The Makefile installs the binary in `~/.local/bin`, which must be on your `PATH`. The service starts the dashboard at http://127.0.0.1:17640 and runs it when you log in. On Linux, it requires a systemd user session. To stop the service and remove it from login, run `vlt service uninstall`. To run the dashboard in the foreground instead, use `vlt serve 127.0.0.1:17641`.
 
 If you are upgrading from `satl` and installed the login service, run `vlt service uninstall` and then `vlt service install` after `make install` so that the service points to the new binary. Veletta reuses the existing registry in `~/.satl`.
 
 ## Shared prototype for FY and Kannon
 
-`vlt setup` creates a Kind cluster named `veletta` on your Mac, with Envoy Gateway and project namespaces for `fy`, `kannon` and `redcarbon`. It requires Docker, Kind, kubectl, Tilt, Portless, and a configured local HTTPS proxy. The first run downloads the Envoy Gateway controller and verifies its checksum. Traffic flows like this:
+`vlt setup` creates a Kind cluster named `veletta`, with Envoy Gateway and project namespaces for `fy`, `kannon` and `redcarbon`. It requires Docker, Kind, kubectl, Tilt, Portless, and a configured local HTTPS proxy. The first run downloads the Envoy Gateway controller and verifies its checksum. Traffic flows like this:
 
 ```text
 browser → Portless HTTPS → 127.0.0.1:18180 → Envoy → HTTPRoute → Service
 ```
 
-From the repository root, on a Mac with the original checkouts:
+With the original checkouts available, run these commands from the repository root.
 
 ```sh
 make install
@@ -55,13 +56,13 @@ vlt fy e2e
 vlt kannon smoke
 ```
 
-Each checkout has its profile in `veletta.yaml`. Public hostnames and backends are declared in the `HTTPRoute` resources of the project namespace. `vlt PROJECT routes` lists the URLs. While the stack runs, the dashboard service updates the Portless aliases from the routes the Gateway has accepted. The Tilt UI runs on the Mac and can get its own hostname through `tiltHostname`.
+Each checkout has its profile in `veletta.yaml`. Public hostnames and backends are declared in the `HTTPRoute` resources of the project namespace. `vlt PROJECT routes` lists the URLs. While the stack runs, the dashboard service updates the Portless aliases from the routes the Gateway has accepted. The Tilt UI listens on the host and can get its own hostname through `tiltHostname`.
 
-Both `prepare` scripts create new directories. On a Mac that is already set up, the commands of the registered projects are all you need. FY uses its usual development URLs, so stop the original FY stack before starting it. Kannon uses separate aliases, such as `https://console-proto.kannon.localhost`, so it can run alongside the old stack.
+Both `prepare` scripts create new directories. Once the projects are registered, use their `vlt` commands directly. FY uses its usual development URLs, so stop the original FY stack before starting it. Kannon uses separate aliases, such as `https://console-proto.kannon.localhost`, so it can run alongside the old stack.
 
 `start` waits for the Tilt resources listed in the profile. `status --json` reports the resources that are not ready yet. `stop` stops Tilt and scales the project's Deployments and StatefulSets to zero, keeping PVCs and replica counts for the next start. `terminate --yes` deletes the namespace and its data. The next `start` recreates the namespace. The dashboard stays available at http://127.0.0.1:17640.
 
-Each Tilt process uses its own kubeconfig. NetworkPolicies allow traffic between pods of the same project, DNS lookups, and ingress from the Gateway. Application routes belong to the project namespace, and each Envoy listener accepts routes only from its assigned namespace. Tilt scripts run as your macOS user, so only use trusted checkouts. In this version, the bootstrap supports FY, Kannon and RedCarbon explicitly.
+Each Tilt process uses its own kubeconfig. NetworkPolicies allow traffic between pods of the same project, DNS lookups, and ingress from the Gateway. Application routes belong to the project namespace, and each Envoy listener accepts routes only from its assigned namespace. Tilt scripts run under your user account, so only use trusted checkouts. In this version, the bootstrap supports FY, Kannon and RedCarbon explicitly.
 
 ## Switching worktrees
 

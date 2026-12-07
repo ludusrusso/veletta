@@ -29,7 +29,7 @@ func TestCLIHelpAndCompletion(t *testing.T) {
 		{"root", []string{"--help"}, []string{"completion", "demo", "register", "service"}},
 		{"project", []string{"demo", "--help"}, []string{"smoke", "status", "terminate", "use"}},
 		{"action", []string{"help", "demo", "smoke"}, []string{"vlt demo smoke [ARGS...]"}},
-		{"service", []string{"service", "--help"}, []string{"install", "uninstall"}},
+		{"service", []string{"service", "--help"}, []string{"install", "status", "uninstall"}},
 		{"shell", []string{"completion", "bash", "--help"}, []string{"Generate the autocompletion script for the bash shell"}},
 		{"project completion", []string{"__complete", "de"}, []string{"demo"}},
 		{"action completion", []string{"__complete", "demo", "sm"}, []string{"smoke"}},

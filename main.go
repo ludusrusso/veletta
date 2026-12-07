@@ -67,7 +67,7 @@ func newRootCommand(args []string) *cobra.Command {
 			Short: "Run the dashboard in the foreground",
 			Args:  cobra.MaximumNArgs(1),
 			RunE: func(_ *cobra.Command, args []string) error {
-				addr := "127.0.0.1:17640"
+				addr := dashboardAddr
 				if len(args) != 0 {
 					addr = args[0]
 				}
@@ -119,6 +119,7 @@ func newServiceCommand() *cobra.Command {
 	for _, action := range []struct{ name, description string }{
 		{"install", "Install and start the dashboard login service"},
 		{"uninstall", "Stop and remove the dashboard login service"},
+		{"status", "Show whether the dashboard login service is installed and loaded"},
 	} {
 		cmd.AddCommand(&cobra.Command{
 			Use:   action.name,

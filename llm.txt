@@ -1,6 +1,6 @@
 # Veletta agent guide
 
-Veletta (vlt) manages local Tilt projects on macOS. Run "vlt llm" from any
+Veletta (vlt) manages local Tilt projects. Run "vlt llm" from any
 directory to print the copy of this guide bundled with the installed binary.
 
 ## Find a project and run its checks
@@ -51,7 +51,7 @@ stacks it scales workloads down. On dedicated clusters it stops the nodes.
 "vlt PROJECT terminate --yes" deletes the shared project's namespace or the
 dedicated project's entire cluster, including its data.
 
-"vlt service install" runs the dashboard at http://127.0.0.1:17640 via
-launchd. Open /projects/PROJECT for routes and commands. The Listening
-indicator reports the Tilt socket. Use project status and checks to assess
-application readiness.
+"vlt service install" starts the dashboard at http://127.0.0.1:17640 and
+enables it at login. Use "vlt service status" to check it. Open
+/projects/PROJECT for routes and commands. The Listening indicator reports
+the Tilt socket. Use project status and checks to assess application readiness.
