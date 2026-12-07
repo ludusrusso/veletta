@@ -64,7 +64,12 @@ func (r *projectRuntime) shared(action string, args []string) error {
 	}
 	admin := []string{"kubectl", "--kubeconfig", r.platformFile("kubeconfig"), "--context", "kind-" + r.Cluster}
 	lookup := func() (string, error) {
-		c := r.cmd(append(slices.Clone(admin), "get", "namespace", r.Namespace, "--ignore-not-found", "-o", `jsonpath={.metadata.name}/{.metadata.labels.satl\.local/project}`)...)
+		path := `jsonpath={.metadata.name}/{.metadata.labels.satl\.local/project}`
+		if r.Parent != "" {
+			path += `/{.metadata.labels.veletta\.local/parent}`
+		}
+		c := r.cmd(append(slices.Clone(admin), "get", "namespace", r.Namespace, "--ignore-not-found", "-o", path)...)
+
 		c.Stderr = os.Stderr
 		out, err := c.Output()
 		return string(out), err
@@ -74,6 +79,9 @@ func (r *projectRuntime) shared(action string, args []string) error {
 		return fmt.Errorf("cannot inspect shared cluster (run vlt setup): %w", err)
 	}
 	if owner == "" && action == "start" {
+		if r.Parent != "" {
+			return errors.New("fork namespace is missing; terminate the fork and create a fresh copy")
+		}
 		if err = setupPlatform(r.Namespace); err != nil {
 			return err
 		}
@@ -85,7 +93,11 @@ func (r *projectRuntime) shared(action string, args []string) error {
 	if owner == "" && pid == 0 && action != "start" {
 		return r.releaseRoutes()
 	}
-	if owner != r.Namespace+"/"+r.Namespace {
+	expected := r.Namespace + "/" + r.Namespace
+	if r.Parent != "" {
+		expected += "/" + r.Parent
+	}
+	if owner != expected {
 		return fmt.Errorf("missing or unmanaged namespace %q", r.Namespace)
 	}
 	if action == "start" {
@@ -237,4 +249,30 @@ func (r *projectRuntime) resumeWorkloads() error {
 		}
 	}
 	return r.clearReplicas()
+}
+
+type tiltResource struct {
+	Metadata struct{ Name string }
+	Status   struct {
+		Conditions []struct{ Type, Status string }
+	}
+}
+
+func (res tiltResource) ready() bool {
+	for _, c := range res.Status.Conditions {
+		if c.Type == "Ready" {
+			return c.Status == "True"
+		}
+	}
+	return false
+}
+
+func (r *projectRuntime) tiltResources(ctx context.Context) ([]tiltResource, error) {
+	out, err := r.cmdContext(ctx, "tilt", "get", "uiresources", "--port", strconv.Itoa(r.TiltPort), "-o", "json").Output()
+	if err != nil {
+		return nil, err
+	}
+	var list struct{ Items []tiltResource }
+	err = json.Unmarshal(out, &list)
+	return list.Items, err
 }

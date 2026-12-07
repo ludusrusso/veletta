@@ -4,104 +4,152 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net"
+	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 )
 
-type tiltResource struct {
-	Metadata struct{ Name string }
-	Status   struct {
-		Conditions                  []struct{ Type, Status string }
-		Specs                       []struct{ Type string }
-		DisableStatus               struct{ State string }
-		UpdateStatus, RuntimeStatus string
-	}
-}
+type resourceRow struct{ Name, Kind, State, Count string }
 
-func (res tiltResource) kubernetes() bool {
-	for _, spec := range res.Status.Specs {
-		if spec.Type == "k8s" {
-			return true
+type observedWorkload struct {
+	Kind     string
+	Metadata struct {
+		Name, Namespace string
+		Generation      int64
+	}
+	Spec struct {
+		Replicas, Completions *int
+		Suspend               bool
+		UpdateStrategy        struct {
+			Type          string
+			RollingUpdate struct{ Partition int }
 		}
 	}
-	return false
+	Status struct {
+		ObservedGeneration                                                           int64
+		ReadyReplicas, UpdatedReplicas, AvailableReplicas, Replicas                  int
+		DesiredNumberScheduled, NumberReady, UpdatedNumberScheduled, NumberAvailable int
+		Active                                                                       json.RawMessage
+		Succeeded                                                                    int
+		Conditions                                                                   []struct{ Type, Status, Reason string }
+	}
 }
 
-func (res tiltResource) ready() bool {
-	for _, c := range res.Status.Conditions {
-		if c.Type == "Ready" {
-			return c.Status == "True"
+func (w observedWorkload) row() resourceRow {
+	row := resourceRow{Name: w.Metadata.Name, Kind: w.Kind, State: "Updating"}
+	s := w.Status
+	desired := 1
+	if w.Spec.Replicas != nil {
+		desired = *w.Spec.Replicas
+	}
+	ready, updated := s.ReadyReplicas, s.UpdatedReplicas
+	switch w.Kind {
+	case "Job":
+		row.State = "Pending"
+		if string(s.Active) != "" && string(s.Active) != "0" {
+			row.State = "Running"
+		}
+		if w.Spec.Suspend {
+			row.State = "Suspended"
+		}
+		if w.Spec.Completions != nil {
+			row.Count = fmt.Sprintf("%d/%d completed", s.Succeeded, *w.Spec.Completions)
+		}
+		for _, c := range s.Conditions {
+			if c.Status == "True" && c.Type == "Complete" {
+				row.State = "Completed"
+			}
+			if c.Status == "True" && c.Type == "Failed" {
+				row.State = "Failed"
+			}
+		}
+		return row
+	case "CronJob":
+		row.State = "Scheduled"
+		var active []json.RawMessage
+		if json.Unmarshal(s.Active, &active) == nil && len(active) > 0 {
+			row.State = "Running"
+		}
+		if w.Spec.Suspend {
+			row.State = "Suspended"
+		}
+		return row
+	case "DaemonSet":
+		desired, ready, updated = s.DesiredNumberScheduled, s.NumberReady, s.UpdatedNumberScheduled
+	}
+	row.Count = fmt.Sprintf("%d/%d ready", ready, desired)
+	if s.ObservedGeneration < w.Metadata.Generation {
+		return row
+	}
+	for _, c := range s.Conditions {
+		if (c.Type == "Progressing" && c.Status == "False" && c.Reason == "ProgressDeadlineExceeded") || (c.Type == "ReplicaFailure" && c.Status == "True") {
+			row.State = "Failed"
+			return row
 		}
 	}
-	return false
-}
-
-func (res tiltResource) state() string {
-	s := res.Status
+	target := desired
+	if w.Kind == "StatefulSet" {
+		target = max(0, desired-w.Spec.UpdateStrategy.RollingUpdate.Partition)
+	}
 	switch {
-	case s.DisableStatus.State == "Disabled":
-		return "Disabled"
-	case s.UpdateStatus == "error" || s.RuntimeStatus == "error":
-		return "Error"
-	case s.UpdateStatus == "in_progress":
-		return "Updating"
-	case s.UpdateStatus == "pending":
-		return "Pending"
-	case res.ready():
-		return "Ready"
-	case s.UpdateStatus == "none" && s.RuntimeStatus == "not_applicable":
-		return "Idle"
+	case desired == 0 && ready == 0:
+		row.State = "Scaled down"
+	case ready != desired:
+		row.State = "Waiting"
 	default:
-		return "Waiting"
+		rolloutComplete := w.Spec.UpdateStrategy.Type == "OnDelete" || updated >= target
+		if w.Kind == "Deployment" {
+			rolloutComplete = rolloutComplete && s.AvailableReplicas >= desired && s.Replicas == desired
+		}
+		if w.Kind == "DaemonSet" {
+			rolloutComplete = rolloutComplete && s.NumberAvailable >= desired
+		}
+		if rolloutComplete {
+			row.State = "Ready"
+		}
 	}
+	return row
 }
-
-func (r *projectRuntime) tiltResources(ctx context.Context) ([]tiltResource, error) {
-	out, err := r.cmdContext(ctx, "tilt", "get", "uiresources", "--port", strconv.Itoa(r.TiltPort), "-o", "json").Output()
-	if err != nil {
-		return nil, err
-	}
-	var list struct{ Items []tiltResource }
-	err = json.Unmarshal(out, &list)
-	return list.Items, err
-}
-
-type resourceRow struct{ Name, State string }
 
 func (card *projectCard) observe(ctx context.Context) {
-	conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(card.TiltPort)), 150*time.Millisecond)
-	if err == nil {
-		card.TiltOnline = true
-		conn.Close()
-	}
-	card.ResourceSummary = "Offline"
+	card.ResourceSummary = "Workloads unavailable"
 	r, err := runtimeFor(card.Project)
 	if err != nil {
-		card.ResourceSummary = "Unavailable"
 		return
 	}
-	if card.TiltOnline {
-		card.ResourceSummary = "Unavailable"
-		tiltCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		resources, err := r.tiltResources(tiltCtx)
-		cancel()
-		if err == nil {
-			var ready int
-			for _, res := range resources {
-				if !res.kubernetes() {
-					continue
-				}
-				state := res.state()
-				if state == "Ready" {
-					ready++
-				}
-				card.Resources = append(card.Resources, resourceRow{res.Metadata.Name, state})
+	args := []string{"kubectl", "--context", "kind-" + card.Cluster}
+	if card.Namespace != "" {
+		args = append(args, "--namespace", card.Namespace)
+	} else {
+		args = append(args, "--kubeconfig", filepath.Join(r.dir, "kubeconfig"), "--all-namespaces")
+	}
+	workloadCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	out, err := r.cmdContext(workloadCtx, append(args, "get", "deployments,statefulsets,daemonsets,jobs,cronjobs", "-o", "json")...).Output()
+	cancel()
+	var list struct{ Items []observedWorkload }
+	if err == nil && json.Unmarshal(out, &list) == nil {
+		var ready int
+		for _, w := range list.Items {
+			row := w.row()
+			if card.Namespace == "" {
+				row.Name = w.Metadata.Namespace + "/" + row.Name
 			}
-			sort.Slice(card.Resources, func(i, j int) bool { return card.Resources[i].Name < card.Resources[j].Name })
-			card.ResourceSummary = fmt.Sprintf("%d/%d ready", ready, len(card.Resources))
+			if row.State == "Ready" || row.State == "Completed" || row.State == "Scheduled" {
+				ready++
+			}
+			card.Resources = append(card.Resources, row)
+		}
+		sort.Slice(card.Resources, func(i, j int) bool {
+			a, b := card.Resources[i], card.Resources[j]
+			if a.Name == b.Name {
+				return a.Kind < b.Kind
+			}
+			return a.Name < b.Name
+		})
+		card.ResourceSummary = fmt.Sprintf("%d/%d ready", ready, len(card.Resources))
+		if len(card.Resources) == 0 {
+			card.ResourceSummary = "No workloads"
 		}
 	}
 	if card.Namespace != "" {

@@ -3,6 +3,11 @@
 Veletta (vlt) manages local Tilt projects. Run "vlt llm" from any
 directory to print the copy of this guide bundled with the installed binary.
 
+Use the local stack to verify a change end to end before pushing or waiting
+for CI or a remote deployment. Select the worktree that contains the change,
+then run the project's check that exercises the affected user flow across
+services. If it fails, fix the change and rerun the check in the same stack.
+
 ## Find a project and run its checks
 
 1. Run "vlt list --json" to find registered project IDs and checkout roots.
@@ -55,9 +60,15 @@ dedicated project's entire cluster, including its data.
 
 "vlt service install" starts the dashboard at http://127.0.0.1:17640 and
 enables it at login. Use "vlt service status" to check it. Open
-/projects/PROJECT for routes and commands. The Listening indicator reports
-the Tilt socket. Use project status and checks to assess application readiness.
+/projects/PROJECT for routes and commands. Use project status and checks to assess application readiness.
 
-The dashboard refreshes every 15 seconds. The project page lists Kubernetes resource
-states and shows CPU (millicores) and RAM (MiB) for the namespace. Run
+The dashboard refreshes every 15 seconds. The project page reads workload status and replica counts directly from Kubernetes and shows CPU (millicores) and RAM (MiB) for the namespace. Run
 "vlt setup" to provision shared-cluster pod metrics.
+
+Fork a deployed shared root with vlt PROJECT fork NAME. The command starts the
+child and prints its private stack directory. vlt list --json records the root
+ID in parent. Forks are one level deep. Check vlt NAME routes before testing.
+Edit the child's Tiltfile and stack.yaml for fork-specific builds or images.
+Every bound standard filesystem PVC is copied while its source writers are
+paused. Pods get fresh ephemeral storage. Use vlt NAME terminate --yes to
+remove the child namespace, volumes, routes and registry entry.

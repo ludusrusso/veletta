@@ -17,6 +17,8 @@ import (
 )
 
 type Project struct {
+	ForkPrepare    string                `json:"forkPrepare,omitempty" yaml:"forkPrepare,omitempty"`
+	Parent         string                `json:"parent,omitempty" yaml:"-"`
 	Repositories   map[string]Repository `json:"repositories,omitempty" yaml:"repositories,omitempty"`
 	TiltHostname   string                `json:"tiltHostname,omitempty" yaml:"tiltHostname,omitempty"`
 	Namespace      string                `json:"namespace,omitempty" yaml:"namespace,omitempty"`
@@ -148,6 +150,9 @@ func (p Project) nativeRoutes() map[string]int {
 }
 
 func validate(p Project) error {
+	if p.ForkPrepare != "" && !filepath.IsLocal(p.ForkPrepare) {
+		return errors.New("forkPrepare must be a checkout-relative executable")
+	}
 	if !labelPattern.MatchString(p.ID) || !labelPattern.MatchString(p.Cluster) || !validPort(p.TiltPort) {
 		return errors.New("profile needs a DNS-label id, a DNS-label cluster and tiltPort between 1 and 65535")
 	}
@@ -201,7 +206,7 @@ func validate(p Project) error {
 		return err
 	}
 	for k, cmd := range p.Commands {
-		if !labelPattern.MatchString(k) || k == "route" || (k == "use" && len(p.Repositories) > 0) || len(cmd) == 0 || cmd[0] == "" {
+		if !labelPattern.MatchString(k) || k == "route" || k == "fork" || (k == "use" && len(p.Repositories) > 0) || len(cmd) == 0 || cmd[0] == "" {
 			return fmt.Errorf("invalid command %q", k)
 		}
 	}
@@ -237,6 +242,9 @@ func register(path, checkout string) error {
 	}
 	if dec.Decode(new(any)) != io.EOF {
 		return errors.New("unexpected data after project profile")
+	}
+	if p.Parent != "" {
+		return errors.New("parent is assigned by vlt fork")
 	}
 	if p.Cluster == "" {
 		p.Cluster = "veletta"
@@ -282,6 +290,9 @@ func register(path, checkout string) error {
 				continue
 			}
 			if old.ID == p.ID {
+				if old.Parent != "" {
+					return fmt.Errorf("project %q is a registered fork", p.ID)
+				}
 				if p.Namespace != "" && old.Root == p.Root && old.Cluster == p.Cluster && old.Namespace == p.Namespace && old.TiltPort == p.TiltPort {
 					replace = index
 					continue

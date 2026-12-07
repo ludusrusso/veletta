@@ -16,6 +16,21 @@ When an AI agent changes an application, one of its most important jobs is to ve
 
 Veletta's goal is to let agents create a local fork of the entire application stack for that kind of verification. An agent can point a service at its worktree, run it alongside the project's other services and exercise the user flow through a local HTTPS route. If the end-to-end check fails, the agent can fix the change and rerun the same check before pushing, without waiting for CI or a remote deployment.
 
+## Fork a shared environment
+
+```sh
+vlt fy fork fy-2
+vlt fy-2 routes
+vlt fy-2 status --json
+vlt fy-2 terminate --yes
+```
+
+Start the parent first. The fork command requires Python 3 and creates a namespace, scoped credentials, gateway listeners and a private stack directory. The overview groups forks under their parent. Open the parent to see its children, or follow the breadcrumb from a child. Only a root can be forked.
+
+The child starts from the deployed images and manifests. Its generated Tiltfile watches its own `stack.yaml`. To test a code change, add a build pointing at the agent’s worktree in the child's Tiltfile or deploy an updated image in its manifest. A profile can set `forkPrepare` to an executable path relative to the source checkout. Veletta runs it inside the child directory, with the parent checkout path and child ID as arguments, before starting Tilt. FY uses this hook to generate its private mocks certificate and build the frontend and API from the selected repositories. Use `vlt fy-2 use www /path/to/worktree` to switch the fork to your changes. Profiles without a hook start from the deployed images. Project-specific test commands stay in the source checkout. Hostnames embedded in compiled application code may require a rebuild.
+
+Veletta provisions a fresh PVC for each bound `standard` filesystem claim. It temporarily scales down the source Deployments and StatefulSets that use those claims, waits for their pods to terminate, streams the files with numeric ownership and permissions, then restores the original replica counts. Size the local disk for one full copy per child. Ephemeral storage starts fresh. Terminating a fork removes its runtime environment and registry entry. Its private directory, which can contain application secrets and agent edits, stays on disk.
+
 ## Dashboard
 
 The overview shows which projects are registered and the readiness of their Kubernetes workloads.

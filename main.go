@@ -205,6 +205,7 @@ func newProjectCommand(project Project) *cobra.Command {
 	}
 	actions := map[string]bool{}
 	for _, action := range []struct{ usage, description string }{
+		{"fork NAME", "Clone this shared environment and its persistent volumes"},
 		{"start", "Start the project"},
 		{"stop", "Stop the project"},
 		{"terminate --yes", "Delete the project's cluster data"},
@@ -216,7 +217,7 @@ func newProjectCommand(project Project) *cobra.Command {
 		name, _, _ := strings.Cut(action.usage, " ")
 		// Dedicated profiles can define routes, and profiles without
 		// repositories can define use. In either case their flags pass through.
-		if (name == "route" && project.Namespace != "") ||
+		if (name == "fork" && (project.Namespace == "" || project.Parent != "")) || (name == "route" && project.Namespace != "") ||
 			(name == "routes" && project.Namespace == "") ||
 			(name == "use" && len(project.Repositories) == 0 && project.Commands[name] != nil) {
 			continue
@@ -225,7 +226,7 @@ func newProjectCommand(project Project) *cobra.Command {
 		actions[name] = true
 	}
 	for name := range project.Commands {
-		if name != "route" && !actions[name] && labelPattern.MatchString(name) {
+		if name != "route" && name != "fork" && !actions[name] && labelPattern.MatchString(name) {
 			cmd.AddCommand(newProjectAction(project.ID, name+" [ARGS...]", "Run the "+name+" profile command", true))
 		}
 	}
@@ -273,12 +274,24 @@ func runProjectAction(id, action string, args []string) error {
 		}
 		p := list[i]
 		execute := func() error { return runProject(p, action, args) }
-		if len(p.Repositories) > 0 && p.Commands[action] != nil {
+		if action == "fork" {
+			if len(args) != 1 {
+				return errors.New("usage: vlt PROJECT fork NAME")
+			}
+			return forkProject(p, args[0])
+		}
+		if action == "terminate" && p.Parent != "" {
+			if err := execute(); err != nil {
+				return err
+			}
+			return removeFork(p)
+		}
+		if p.Commands[action] != nil && action != "use" {
 			return withLockMode("project-"+id, syscall.LOCK_SH, execute)
 		}
 		return execute()
 	}
-	if (action == "use" && len(args) != 0) || action == "start" || action == "stop" || action == "terminate" {
+	if action == "fork" || (action == "use" && len(args) != 0) || action == "start" || action == "stop" || action == "terminate" {
 		return withLock("project-"+id, run)
 	}
 	return run()

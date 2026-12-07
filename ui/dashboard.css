@@ -77,3 +77,7 @@ button:disabled {opacity:.65;cursor:progress}
 .resource-list span,.usage {font-size:.82rem;color:var(--muted)}
 .resource-list [data-state="Ready"] {color:var(--accent)}
 .resource-list [data-state="Error"] {color:#a23221}
+
+.workload-state {text-align:right;white-space:nowrap}
+.resource-list code {overflow-wrap:anywhere}
+.resource-list [data-state="Failed"] {color:#a23221}

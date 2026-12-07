@@ -33,8 +33,8 @@ var brandAssets embed.FS
 
 type projectCard struct {
 	Project
-	TiltOnline                   bool
 	ResourceSummary, CPU, Memory string
+	Children                     []string
 	Resources                    []resourceRow
 }
 
@@ -82,7 +82,22 @@ func serveUI(addr string) error {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		sort.Slice(all, func(i, j int) bool { return all[i].ID < all[j].ID })
+		family := func(p Project) string {
+			if p.Parent != "" {
+				return p.Parent
+			}
+			return p.ID
+		}
+		sort.Slice(all, func(i, j int) bool {
+			a, b := all[i], all[j]
+			if family(a) != family(b) {
+				return family(a) < family(b)
+			}
+			if a.Parent != b.Parent {
+				return a.Parent == ""
+			}
+			return a.ID < b.ID
+		})
 		id := r.PathValue("id")
 		page := dashboardPage{Message: message}
 		var observations sync.WaitGroup
@@ -111,11 +126,16 @@ func serveUI(addr string) error {
 					card.Routes = p.nativeRoutes()
 				} else {
 					rt, e := runtimeFor(p)
-					if e == nil && card.TiltOnline {
+					if e == nil {
 						card.Routes, e = rt.sharedRoutes()
 					}
 					if e != nil {
 						page.Message = e.Error()
+					}
+				}
+				for _, other := range all {
+					if other.Parent == p.ID {
+						card.Children = append(card.Children, other.ID)
 					}
 				}
 				page.Current = card

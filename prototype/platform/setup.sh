@@ -48,7 +48,24 @@ if ! matches "$manifest"; then
 fi
 k apply --server-side --force-conflicts -f "$manifest" >/dev/null
 k -n envoy-gateway-system rollout status deploy/envoy-gateway --timeout=5m
-k apply -f "$assets/gateway.yaml"
+# kubectl apply replaces the whole listener list on this Gateway CRD.
+# Rebuild fork listeners from the namespaces owned by the platform.
+forks="$(k get namespaces -l veletta.local/parent -o 'jsonpath={range .items[*]}{.metadata.name}{" "}{end}')"
+awk -v forks="$forks" '
+  /^    - name: fy$/ { capture=1 }
+  /^    - name: kannon$/ {
+    capture=0
+    count=split(forks, names, " ")
+    for (i=1; i<=count; i++) {
+      entry=template
+      gsub(/fy/, names[i], entry)
+      printf "%s", entry
+    }
+  }
+  capture { template=template $0 "\n" }
+  { print }
+' "$assets/gateway.yaml" > "$tmp/gateway.yaml"
+k apply -f "$tmp/gateway.yaml"
 
 # Kind's kubelet serves a self-signed certificate. Scope the scrape exception
 # to the metrics-server deployment on this local cluster.

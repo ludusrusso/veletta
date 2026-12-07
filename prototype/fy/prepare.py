@@ -278,6 +278,10 @@ def main():
                 relative_path = os.path.relpath(source.parent / directory, destination)
                 profile = replace_once(profile, f"path: ../{directory}",
                                        f"path: {json.dumps(relative_path, ensure_ascii=False)}")
+            for asset in ("fork-prepare.py", "fork.Tiltfile"):
+                shutil.copy2(Path(__file__).with_name(asset), checkout / asset)
+            if "forkPrepare:" not in profile:
+                profile += "\nforkPrepare: fork-prepare.py\n"
             (checkout / "veletta.yaml").write_text(profile)
 
             overrides = source / "satl-repositories.yaml"
