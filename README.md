@@ -6,6 +6,18 @@ Switch worktrees. Your stack and tests follow.
 
 Veletta is a Go CLI for running several Tilt projects on the same Mac. The command is `vlt`. Its registry maps a short project ID to a checkout, a Kind cluster, a Tilt port and HTTPS routes. The dashboard reads the registry even when Docker is not running.
 
+Run `vlt llm` to print the agent guide bundled with your installed version. It covers project discovery, startup, worktree selection and running project checks. The source is [llm.txt](llm.txt).
+
+## Dashboard
+
+The overview shows which projects are registered and whether their Tilt sockets are listening.
+
+![FY and Kannon in the local projects dashboard](docs/screenshots/projects.png)
+
+Open a project to find its HTTPS routes and available CLI commands.
+
+![Kannon project page with namespace, Tilt port, HTTPS routes and smoke command](docs/screenshots/kannon.png)
+
 ## Installation
 
 ```sh

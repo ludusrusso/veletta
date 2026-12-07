@@ -1,6 +1,7 @@
 package main
 
 import (
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,8 +11,12 @@ import (
 	"syscall"
 )
 
+//go:embed llm.txt
+var llmGuide string
+
 const usage = `vlt
 
+vlt llm
 vlt setup
 vlt register CHECKOUT | PROFILE.yaml [CHECKOUT]
 vlt list [--json]
@@ -27,6 +32,10 @@ func cli(args []string) error {
 	if len(args) == 0 {
 		fmt.Println(usage)
 		return nil
+	}
+	if len(args) == 1 && args[0] == "llm" {
+		_, err := fmt.Fprint(os.Stdout, llmGuide)
+		return err
 	}
 	switch args[0] {
 	case "help", "-h", "--help":

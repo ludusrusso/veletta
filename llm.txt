@@ -1,0 +1,57 @@
+# Veletta agent guide
+
+Veletta (vlt) manages local Tilt projects on macOS. Run "vlt llm" from any
+directory to print the copy of this guide bundled with the installed binary.
+
+## Find a project and run its checks
+
+1. Run "vlt list --json" to find registered project IDs and checkout roots.
+   Read the project's veletta.yaml for its repositories and custom commands.
+2. Run "vlt PROJECT status --json" to inspect the stack. Substitute an ID
+   from the registry for PROJECT in all commands below.
+3. Run "vlt PROJECT start". For shared stacks, start waits for the resources
+   listed in readyResources. On a dedicated cluster it waits for the Tilt API.
+4. Run the check defined by the project, for example "vlt kannon smoke" or
+   "vlt fy e2e". Custom commands run in the checkout root and propagate the
+   executable's exit code. Extra arguments follow the command name.
+
+## Work on a different checkout
+
+For profiles with repositories, "vlt PROJECT use" lists the active checkout
+and affected Tilt resources for each repository. Example:
+
+    vlt kannon use kannon-ui /absolute/path/to/worktree
+    vlt kannon smoke
+    vlt kannon use kannon-ui --default
+
+A running stack reloads the selection. A stopped stack applies it on start.
+A failed deployment leaves the new path selected. Use --default to restore
+the checkout from the profile.
+
+## Registration, networking and lifecycle
+
+Register a trusted checkout containing veletta.yaml and a Tiltfile with
+"vlt register CHECKOUT". To register an explicit profile and checkout, run
+"vlt register PROFILE.yaml CHECKOUT". The registry lives in ~/.satl by
+default. SATL_HOME overrides the state directory.
+
+FY and Kannon share the veletta Kind cluster in separate namespaces.
+"vlt setup" provisions this shared platform. Dedicated-cluster profiles
+declare their own cluster and Tilt port. See examples/native in the source
+tree for a minimal profile, Tiltfile and end-to-end command.
+
+Use "vlt PROJECT routes" to list published URLs. On a shared stack, declare
+a Kubernetes HTTPRoute in the project's namespace. On a dedicated stack,
+"vlt PROJECT route LABEL PORT" publishes https://LABEL.PROJECT.localhost
+through Portless to a local port. Profile links are dashboard shortcuts to
+existing HTTPS URLs.
+
+"vlt PROJECT stop" preserves persistent data for the next start. On shared
+stacks it scales workloads down. On dedicated clusters it stops the nodes.
+"vlt PROJECT terminate --yes" deletes the shared project's namespace or the
+dedicated project's entire cluster, including its data.
+
+"vlt service install" runs the dashboard at http://127.0.0.1:17640 via
+launchd. Open /projects/PROJECT for routes and commands. The Listening
+indicator reports the Tilt socket. Use project status and checks to assess
+application readiness.
