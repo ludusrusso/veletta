@@ -1,0 +1,8 @@
+{
+  "id": "demo",
+  "root": ".",
+  "cluster": "satl-demo",
+  "tiltPort": 18790,
+  "routes": {"hello.demo.localhost": 18791},
+  "commands": {"e2e": ["curl", "--fail", "--silent", "--show-error", "https://hello.demo.localhost"]}
+}
