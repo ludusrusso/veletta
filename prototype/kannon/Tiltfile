@@ -1,4 +1,4 @@
-if k8s_context() != 'kind-satl':
+if k8s_context() != 'kind-veletta':
     fail('Use vlt kannon start to select the shared local cluster')
 
 repositories = read_yaml('veletta.yaml')['repositories']

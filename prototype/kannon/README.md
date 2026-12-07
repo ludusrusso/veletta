@@ -1,4 +1,4 @@
-# Kannon on the shared `satl` cluster
+# Kannon on the shared `veletta` cluster
 
 Prepare a new project from the local stack and its sibling `kannon` and `kannon-ui` checkouts. To set different default checkouts, set `KANNON_CHECKOUT` and `KANNON_UI_CHECKOUT` before preparing.
 

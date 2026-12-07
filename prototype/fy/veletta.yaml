@@ -1,6 +1,6 @@
 id: fy
 root: .
-cluster: satl
+cluster: veletta
 namespace: fy
 tiltPort: 11351
 links:
@@ -26,7 +26,7 @@ repositories:
     marker: go.mod
     resources: [fy-server-compile, fy-server]
 commands:
-  prepare: [kubectl, --context, kind-satl, --namespace, fy, apply, -f, k8s/mocks-service.yaml]
+  prepare: [kubectl, --context, kind-veletta, --namespace, fy, apply, -f, k8s/mocks-service.yaml]
   e2e: [scripts/e2e.sh]
   test: [scripts/e2e.sh]
-  reset: [env, FYLS_CONTEXT=kind-satl, scripts/reset.sh]
+  reset: [env, FYLS_CONTEXT=kind-veletta, scripts/reset.sh]

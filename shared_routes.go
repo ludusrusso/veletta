@@ -134,7 +134,7 @@ func discoverSharedRoutes(project Project, parsed []sharedHTTPRoute) (map[string
 }
 
 func (r *projectRuntime) sharedRoutes() (map[string]int, error) {
-	out, err := r.cmd("kubectl", "--context", "kind-satl", "--namespace", r.Namespace,
+	out, err := r.cmd("kubectl", "--context", "kind-"+r.Cluster, "--namespace", r.Namespace,
 		"--request-timeout=10s", "get", "httproutes.gateway.networking.k8s.io", "-o", "json").Output()
 	if err != nil {
 		var exit *exec.ExitError

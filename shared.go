@@ -61,7 +61,7 @@ func (r *projectRuntime) shared(action string, args []string) error {
 			return errors.New("Tilt process does not belong to this project")
 		}
 	}
-	admin := []string{"kubectl", "--kubeconfig", r.platformFile("kubeconfig"), "--context", "kind-satl"}
+	admin := []string{"kubectl", "--kubeconfig", r.platformFile("kubeconfig"), "--context", "kind-"+r.Cluster}
 	lookup := func() (string, error) {
 		c := r.cmd(append(slices.Clone(admin), "get", "namespace", r.Namespace, "--ignore-not-found", "-o", `jsonpath={.metadata.name}/{.metadata.labels.satl\.local/project}`)...)
 		c.Stderr = os.Stderr
@@ -186,7 +186,7 @@ type workload struct {
 }
 
 func (r *projectRuntime) kubectl(args ...string) *exec.Cmd {
-	return r.cmd(append([]string{"kubectl", "--context", "kind-satl", "-n", r.Namespace}, args...)...)
+	return r.cmd(append([]string{"kubectl", "--context", "kind-"+r.Cluster, "-n", r.Namespace}, args...)...)
 }
 func (r *projectRuntime) clearReplicas() error {
 	err := os.Remove(filepath.Join(r.dir, "replicas.json"))

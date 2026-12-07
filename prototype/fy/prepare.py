@@ -52,7 +52,7 @@ def copy_tracked(source, target):
 
 def adapt_tilt(text):
     text = replace_once(text, "LOCAL_STACK_CONTEXT = 'kind-fy-local-stack'",
-                        "LOCAL_STACK_CONTEXT = 'kind-satl'")
+                        "LOCAL_STACK_CONTEXT = 'kind-veletta'")
     text = replace_once(text, "REPOSITORIES = STACK.get('repositories') or {}",
                         "REPOSITORIES = read_yaml('veletta.yaml').get('repositories') or {}")
     text = remove_between(text, "config.define_string('config',", "TILT_ARGS = config.parse()")
@@ -179,7 +179,7 @@ def adapt_files(checkout):
     e2e = checkout / "scripts/e2e.sh"
     text = replace_once(
         e2e.read_text(), 'cd "$root"', 'cd "$root"\n'
-        'export FYLS_CONTEXT=kind-satl\n'
+        'export FYLS_CONTEXT=kind-veletta\n'
         'export FY_WWW_ORIGIN=http://127.0.0.1:23000\n'
         'export FY_WWW_DIR="${SATL_REPO_WWW:-${FY_WWW_DIR:?run E2E through vlt fy e2e}}"',
     )
@@ -236,7 +236,7 @@ const FY_WWW_ORIGIN = process.env.FY_WWW_ORIGIN ?? "http://127.0.0.1:23000";''',
     "fy-server service",
   ]);''',
         '''  execFileSync("kubectl", [
-    "--context", "kind-satl", "--namespace", "fy",
+    "--context", "kind-veletta", "--namespace", "fy",
     "exec", "deploy/fy-server", "--",
     "sh", "-ec", 'kill "-$1" $(pidof fy-server)', "signal",
     paused ? "STOP" : "CONT",

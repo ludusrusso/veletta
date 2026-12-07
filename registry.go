@@ -153,16 +153,16 @@ func validate(p Project) error {
 				return fmt.Errorf("invalid Tilt hostname %q", p.TiltHostname)
 			}
 		}
-		if p.Cluster != "satl" || !labelPattern.MatchString(p.Namespace) || p.KindConfig != "" || len(p.ReadyResources) == 0 {
-			return errors.New("shared profiles require cluster satl, a namespace and readyResources")
+		if p.Cluster != "veletta" || !labelPattern.MatchString(p.Namespace) || p.KindConfig != "" || len(p.ReadyResources) == 0 {
+			return errors.New("shared profiles require cluster veletta, a namespace and readyResources")
 		}
 		for _, name := range p.ReadyResources {
 			if !labelPattern.MatchString(name) {
 				return fmt.Errorf("invalid ready resource %q", name)
 			}
 		}
-	} else if p.Cluster == "satl" {
-		return errors.New("cluster satl requires a project namespace")
+	} else if p.Cluster == "satl" || p.Cluster == "veletta" {
+		return fmt.Errorf("cluster %s requires a project namespace", p.Cluster)
 	}
 	switch p.ID {
 	case "register", "list", "serve", "help", "service", "setup":

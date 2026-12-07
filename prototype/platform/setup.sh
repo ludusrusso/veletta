@@ -6,8 +6,8 @@ assets="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 state="${SATL_HOME:-$HOME/.satl}/platform"
 admin="$state/kubeconfig"
 owner="$state/node-id"
-node=satl-control-plane
-context=kind-satl
+node=veletta-control-plane
+context=kind-veletta
 mkdir -p "$state"
 chmod 700 "$state"
 
@@ -21,13 +21,14 @@ esac
 
 
 clusters="$(kind get clusters)"
-if ! printf '%s\n' "$clusters" | grep -Fxq satl; then
-  kind create cluster --name satl --config "$assets/kind.yaml" --kubeconfig "$admin" --wait 120s
+if ! printf '%s\n' "$clusters" | grep -Fxq veletta; then
+  [[ ! -s "$owner" ]] || die "platform state already belongs to another cluster; migrate the existing cluster before setup"
+  kind create cluster --name veletta --config "$assets/kind.yaml" --kubeconfig "$admin" --wait 120s
   docker inspect --format '{{.Id}}' "$node" > "$owner"
 fi
-[[ -s "$owner" && -s "$admin" ]] || die 'existing kind cluster satl has no ownership record in this SATL_HOME'
+[[ -s "$owner" && -s "$admin" ]] || die 'existing kind cluster veletta has no ownership record in this SATL_HOME'
 [[ "$(docker inspect --format '{{.Id}}' "$node")" == "$(cat "$owner")" ]] ||
-  die 'existing kind cluster satl does not match the recorded control plane'
+  die 'existing kind cluster veletta does not match the recorded control plane'
 api="$(k config view --minify -o jsonpath='{.clusters[0].cluster.server}')"
 [[ "$api" == "https://$(docker port "$node" 6443/tcp)" ]] ||
   die 'admin kubeconfig endpoint does not match the kind control plane'

@@ -11,7 +11,7 @@ vlt fy start
 vlt fy e2e e2e/tests/stack.spec.ts
 ```
 
-The shared platform supplies the `kind-satl` context, the `fy` namespace and
+The shared platform supplies the `kind-veletta` context, the `fy` namespace and
 Envoy on host port 18180. Veletta reads the hostnames from FY's Kubernetes
 HTTPRoutes and activates their Portless HTTPS routes. During startup, the preflight
 command applies the FY mocks Service. The app pods map the mock provider

@@ -20,7 +20,7 @@ If you are upgrading from `satl` and installed the login service, run `vlt servi
 
 ## Shared prototype for FY and Kannon
 
-`vlt setup` creates a Kind cluster named `satl` on your Mac, with Envoy Gateway and two namespaces, `fy` and `kannon`. It requires Docker, Kind, kubectl, Tilt, Portless, and a configured local HTTPS proxy. The first run downloads the Envoy Gateway controller and verifies its checksum. Traffic flows like this:
+`vlt setup` creates a Kind cluster named `veletta` on your Mac, with Envoy Gateway and two namespaces, `fy` and `kannon`. It requires Docker, Kind, kubectl, Tilt, Portless, and a configured local HTTPS proxy. The first run downloads the Envoy Gateway controller and verifies its checksum. Traffic flows like this:
 
 ```text
 browser → Portless HTTPS → 127.0.0.1:18180 → Envoy → HTTPRoute → Service

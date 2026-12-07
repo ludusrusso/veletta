@@ -55,7 +55,7 @@ func TestSharedProfilesRequireUniqueNamespaceAndPort(t *testing.T) {
 		{"fy", 11351, true}, {"kannon", 11451, true}, {"fy", 11352, false}, {"another", 11451, false}, {"", 11500, false},
 	} {
 		file := filepath.Join(dir, "profile.json")
-		profile := fmt.Sprintf(`{"id":"proto-%d","cluster":"satl","namespace":%q,"tiltPort":%d,"readyResources":["api"]}`, i, tc.namespace, tc.port)
+		profile := fmt.Sprintf(`{"id":"proto-%d","cluster":"veletta","namespace":%q,"tiltPort":%d,"readyResources":["api"]}`, i, tc.namespace, tc.port)
 		if err := os.WriteFile(file, []byte(profile), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -71,7 +71,7 @@ func TestRegisterYAMLCheckout(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "Tiltfile"), nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	profile := []byte("id: sample\nnamespace: fy\ncluster: satl\ntiltPort: 11351\nreadyResources: [api]\n")
+	profile := []byte("id: sample\nnamespace: fy\ncluster: veletta\ntiltPort: 11351\nreadyResources: [api]\n")
 	path := filepath.Join(dir, "veletta.yaml")
 	if err := os.WriteFile(path, profile, 0600); err != nil {
 		t.Fatal(err)
@@ -100,7 +100,7 @@ func TestLifecycleCommandsAreReserved(t *testing.T) {
 	}
 	for _, profile := range []Project{
 		{ID: "demo", Root: root, Cluster: "demo", TiltPort: 18000},
-		{ID: "demo", Root: root, Cluster: "satl", Namespace: "demo", TiltPort: 18000, ReadyResources: []string{"api"}},
+		{ID: "demo", Root: root, Cluster: "veletta", Namespace: "demo", TiltPort: 18000, ReadyResources: []string{"api"}},
 	} {
 		for _, name := range []string{"start", "stop", "status", "terminate"} {
 			profile.Commands = map[string][]string{name: {"external"}}

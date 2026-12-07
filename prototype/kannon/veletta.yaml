@@ -1,6 +1,6 @@
 id: kannon
 root: .
-cluster: satl
+cluster: veletta
 namespace: kannon
 tiltPort: 11451
 tiltHostname: tilt-proto.kannon.localhost
