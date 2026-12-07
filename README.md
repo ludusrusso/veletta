@@ -102,3 +102,8 @@ vlt demo route preview 18791
 ```
 
 The same action is available on the project page of the dashboard. It publishes https://preview.demo.localhost through Portless right away, saves the route and restores it on the next start. The upstream service must listen on the given local port. Entries under `links` in a profile open HTTPS addresses that the project already manages. The CLI runs the entries under `commands` and passes their output, errors and exit code straight through to agents.
+
+## License
+
+Veletta uses the [MIT License](LICENSE). The bundled htmx library uses the
+[Zero-Clause BSD license](ui/vendor/LICENSE).
