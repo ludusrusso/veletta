@@ -1,12 +1,11 @@
-package main
+package project
 
 import (
 	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"os/exec"
+
 	"strconv"
 	"strings"
 	"syscall"
@@ -17,7 +16,7 @@ import (
 //go:embed llm.txt
 var llmGuide string
 
-func cli(args []string) error {
+func Execute(args []string) error {
 	root := newRootCommand(args)
 	root.SetArgs(append([]string{}, args...))
 	return root.Execute()
@@ -301,15 +300,4 @@ func runProjectAction(id, action string, args []string) error {
 		return withLock("project-"+id, run)
 	}
 	return run()
-}
-
-func main() {
-	if err := cli(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		var exit *exec.ExitError
-		if errors.As(err, &exit) && exit.ExitCode() > 0 {
-			os.Exit(exit.ExitCode())
-		}
-		os.Exit(1)
-	}
 }

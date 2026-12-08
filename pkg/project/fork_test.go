@@ -1,4 +1,4 @@
-package main
+package project
 
 import (
 	"os"
@@ -14,7 +14,7 @@ func TestForkCannotBeForkedOrReplaced(t *testing.T) {
 	if err := saveProjects([]Project{p}); err != nil {
 		t.Fatal(err)
 	}
-	if err := cli([]string{"fy-2", "fork", "fy-3"}); err == nil || !strings.Contains(err.Error(), "already a fork") {
+	if err := Execute([]string{"fy-2", "fork", "fy-3"}); err == nil || !strings.Contains(err.Error(), "already a fork") {
 		t.Fatalf("nested fork: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "Tiltfile"), nil, 0600); err != nil {

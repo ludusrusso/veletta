@@ -1,4 +1,4 @@
-package main
+package project
 
 import (
 	"fmt"
@@ -131,7 +131,7 @@ func TestLegacyRegistrationIsInactiveUntilReplaced(t *testing.T) {
 		t.Fatalf("active list: %+v (%v)", list, err)
 	}
 	for _, args := range [][]string{{"start"}, {"smoke"}, {"route", "app", "18002"}} {
-		if err := cli(append([]string{"old"}, args...)); err == nil || !strings.Contains(err.Error(), "retired") {
+		if err := Execute(append([]string{"old"}, args...)); err == nil || !strings.Contains(err.Error(), "retired") {
 			t.Fatalf("legacy %v: %v", args, err)
 		}
 	}
@@ -151,7 +151,7 @@ func TestLegacyRegistrationIsInactiveUntilReplaced(t *testing.T) {
 			t.Fatalf("replace with port %d: %v", port, err)
 		}
 	}
-	if err := cli([]string{"old", "smoke"}); err != nil {
+	if err := Execute([]string{"old", "smoke"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "native-tested")); err != nil {

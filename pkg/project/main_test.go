@@ -1,4 +1,4 @@
-package main
+package project
 
 import (
 	"bytes"
@@ -79,7 +79,7 @@ func TestCLIForwardsProfileArgumentsAndExitError(t *testing.T) {
 		{[]string{"llm", "smoke"}, []string{"--help"}},
 		{[]string{"completion", "bash"}, []string{"--help"}},
 	} {
-		err := cli(append(test.command, test.args...))
+		err := Execute(append(test.command, test.args...))
 		var exit *exec.ExitError
 		if !errors.As(err, &exit) || exit.ExitCode() != 37 {
 			t.Fatalf("profile command returned %v, want exit error with code 37", err)

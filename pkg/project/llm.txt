@@ -1,0 +1,74 @@
+# Veletta agent guide
+
+Veletta (vlt) manages local Tilt projects. Run "vlt llm" from any
+directory to print the copy of this guide bundled with the installed binary.
+
+Use the local stack to verify a change end to end before pushing or waiting
+for CI or a remote deployment. Select the worktree that contains the change,
+then run the project's check that exercises the affected user flow across
+services. If it fails, fix the change and rerun the check in the same stack.
+
+## Find a project and run its checks
+
+1. Run "vlt list --json" to find registered project IDs and checkout roots.
+   Read the project's veletta.yaml for its repositories and custom commands.
+2. Run "vlt PROJECT status --json" to inspect the stack. Substitute an ID
+   from the registry for PROJECT in all commands below.
+3. Run "vlt PROJECT start". For shared stacks, start waits for the resources
+   listed in readyResources. On a dedicated cluster it waits for the Tilt API.
+4. Run the check defined by the project, for example "vlt kannon smoke" or
+   "vlt fy e2e". Custom commands run in the checkout root and propagate the
+   executable's exit code. Extra arguments follow the command name.
+
+## Work on a different checkout
+
+For profiles with repositories, "vlt PROJECT use" lists the active checkout
+and affected Tilt resources for each repository. Example:
+
+    vlt kannon use kannon-ui /absolute/path/to/worktree
+    vlt kannon smoke
+    vlt kannon use kannon-ui --default
+
+A running stack reloads the selection. A stopped stack applies it on start.
+A failed deployment leaves the new path selected. Use --default to restore
+the checkout from the profile.
+
+## Registration, networking and lifecycle
+
+Register a trusted checkout containing veletta.yaml and a Tiltfile with
+"vlt register CHECKOUT". To register an explicit profile and checkout, run
+"vlt register PROFILE.yaml CHECKOUT". The registry lives in ~/.satl by
+default. SATL_HOME overrides the state directory.
+
+FY, Kannon and RedCarbon share the veletta Kind cluster in separate namespaces.
+"vlt setup" provisions this shared platform. Dedicated-cluster profiles
+declare their own cluster and Tilt port. Shared profiles default to cluster
+veletta and namespace PROJECT. Tilt uses https://tilt.PROJECT.localhost.
+Application routes and dashboard links use PROJECT.localhost or its subdomains. See examples/native in the source
+tree for a minimal profile, Tiltfile and end-to-end command.
+
+Use "vlt PROJECT routes" to list published URLs. On a shared stack, declare
+a Kubernetes HTTPRoute in the project's namespace. On a dedicated stack,
+"vlt PROJECT route LABEL PORT" publishes https://LABEL.PROJECT.localhost
+through Portless to a local port. Profile links are dashboard shortcuts to
+existing HTTPS URLs.
+
+"vlt PROJECT stop" preserves persistent data for the next start. On shared
+stacks it scales workloads down. On dedicated clusters it stops the nodes.
+"vlt PROJECT terminate --yes" deletes the shared project's namespace or the
+dedicated project's entire cluster, including its data.
+
+"vlt service install" starts the dashboard at http://127.0.0.1:17640 and
+enables it at login. Use "vlt service status" to check it. Open
+/projects/PROJECT for routes and commands. Use project status and checks to assess application readiness.
+
+The dashboard refreshes every 15 seconds. The project page reads workload status and replica counts directly from Kubernetes and shows CPU (millicores) and RAM (MiB) for the namespace. Run
+"vlt setup" to provision shared-cluster pod metrics.
+
+Fork a deployed shared root with vlt PROJECT fork NAME. The command starts the
+child and prints its private stack directory. vlt list --json records the root
+ID in parent. Forks are one level deep. Check vlt NAME routes before testing.
+Edit the child's Tiltfile and stack.yaml for fork-specific builds or images.
+Every bound standard filesystem PVC is copied while its source writers are
+paused. Pods get fresh ephemeral storage. Use vlt NAME terminate --yes to
+remove the child namespace, volumes, routes and registry entry.
