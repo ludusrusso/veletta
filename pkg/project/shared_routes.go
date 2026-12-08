@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"os/exec"
 	"slices"
 	"strings"
@@ -149,19 +148,5 @@ func (r *projectRuntime) sharedRoutes() (map[string]int, error) {
 
 func (r *projectRuntime) syncSharedRoutes() error {
 	desired, discoveryErr := r.sharedRoutes()
-	if desired == nil {
-		return discoveryErr
-	}
-	var problems []error
-	for _, host := range slices.Sorted(maps.Keys(desired)) {
-		if err := r.route(host, desired[host]); err != nil {
-			problems = append(problems, err)
-		}
-	}
-	if err := errors.Join(discoveryErr, errors.Join(problems...)); err != nil {
-		return err
-	}
-	return r.releaseRoutesMatching(func(route portlessRoute) bool {
-		return desired[route.Hostname] == 0
-	})
+	return r.aliases().Reconcile(desired, discoveryErr)
 }

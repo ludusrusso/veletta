@@ -88,7 +88,7 @@ func (r *projectRuntime) shared(action string, args []string) error {
 		}
 	}
 	if owner == "" && pid == 0 && action != "start" {
-		return r.releaseRoutes()
+		return r.aliases().Release()
 	}
 	expected := r.Namespace + "/" + r.Namespace
 	if r.Parent != "" {
@@ -136,7 +136,7 @@ func (r *projectRuntime) shared(action string, args []string) error {
 	if err != nil {
 		return err
 	}
-	return r.releaseRoutes()
+	return r.aliases().Release()
 }
 
 func (r *projectRuntime) sharedStatus(pid int, asJSON bool) error {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ludusrusso/veletta/pkg/routes"
 	"github.com/ludusrusso/veletta/pkg/tilt"
 	"os"
 	"os/exec"
@@ -106,38 +107,14 @@ func runProject(p Project, action string, args []string) error {
 	switch action {
 	case "start":
 		for host, port := range p.nativeRoutes() {
-			if err = r.route(host, port); err != nil {
+			if err = r.aliases().Publish(host, port); err != nil {
 				return err
 			}
 		}
 	case "stop", "terminate":
-		return r.releaseRoutes()
+		return r.aliases().Release()
 	}
 	return nil
-}
-
-type portlessRoute struct {
-	Hostname string `json:"hostname"`
-	Port     int    `json:"port"`
-	PID      int    `json:"pid"`
-	Stamp    int64  `json:"registeredAt"`
-}
-
-func (r *projectRuntime) lookupRoute(host string) (portlessRoute, error) {
-	out, err := r.cmd("portless", "list", "--json").Output()
-	if err != nil {
-		return portlessRoute{}, fmt.Errorf("portless list: %w", err)
-	}
-	var list struct{ Routes []portlessRoute }
-	if err = json.Unmarshal(out, &list); err != nil {
-		return portlessRoute{}, err
-	}
-	for _, route := range list.Routes {
-		if route.Hostname == host {
-			return route, nil
-		}
-	}
-	return portlessRoute{}, nil
 }
 
 func activateRoute(p Project, host string, port int) error {
@@ -145,73 +122,10 @@ func activateRoute(p Project, host string, port int) error {
 	if err != nil {
 		return err
 	}
-	return r.route(host, port)
+	return r.aliases().Publish(host, port)
 }
 
-func (r *projectRuntime) route(host string, port int) error {
-	current, err := r.lookupRoute(host)
-	if err != nil {
-		return err
-	}
-	if current.Hostname != "" {
-		if current.Port == port {
-			return nil
-		}
-		return fmt.Errorf("%s already routes to port %d", host, current.Port)
-	}
-	if err = r.tool("portless", "alias", strings.TrimSuffix(host, ".localhost"), strconv.Itoa(port), "--tld", "localhost"); err != nil {
-		return err
-	}
-	current, err = r.lookupRoute(host)
-	if err != nil {
-		return err
-	}
-	if current.Port != port || current.PID != 0 || current.Stamp == 0 {
-		return fmt.Errorf("unable to verify alias %s after registration", host)
-	}
-	b, err := json.Marshal(current)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(filepath.Join(r.dir, "route-"+host), b, 0600)
-}
-
-func (r *projectRuntime) releaseRoutes() error {
-	return r.releaseRoutesMatching(func(portlessRoute) bool { return true })
-}
-
-func (r *projectRuntime) releaseRoutesMatching(match func(portlessRoute) bool) error {
-	files, err := filepath.Glob(filepath.Join(r.dir, "route-*"))
-	if err != nil {
-		return err
-	}
-	for _, f := range files {
-		b, err := os.ReadFile(f)
-		if err != nil {
-			return err
-		}
-		var owned portlessRoute
-		if err = json.Unmarshal(b, &owned); err != nil {
-			return err
-		}
-		if !match(owned) {
-			continue
-		}
-		current, err := r.lookupRoute(owned.Hostname)
-		if err != nil {
-			return err
-		}
-		if owned == current {
-			if err = r.tool("portless", "alias", "--remove", strings.TrimSuffix(owned.Hostname, ".localhost"), "--tld", "localhost"); err != nil {
-				return err
-			}
-		}
-		if err = os.Remove(f); err != nil {
-			return err
-		}
-	}
-	return nil
-}
+func (r *projectRuntime) aliases() routes.Publisher { return routes.NewPublisher(r.dir, r.cmd) }
 
 func (p Project) Tilt() tilt.Session { return tilt.Session{Root: p.Root, Port: p.TiltPort} }
 
