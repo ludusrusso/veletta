@@ -67,10 +67,10 @@ func runProject(p Project, action string, args []string) error {
 	if err != nil {
 		return err
 	}
-	if action == "use" && (len(p.Repositories) != 0 || p.Commands[action] == nil) {
+	if action == "use" && p.builtin(action) {
 		return r.use(args)
 	}
-	if p.Namespace != "" && action == "routes" {
+	if action == "routes" && p.builtin(action) {
 		if len(args) != 0 {
 			return errors.New("usage: vlt PROJECT routes")
 		}
