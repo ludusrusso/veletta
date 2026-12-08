@@ -1,1 +1,1 @@
-pkg/project/llm.txt
+pkg/cli/llm.txt

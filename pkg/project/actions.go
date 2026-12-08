@@ -27,6 +27,7 @@ func (p Project) builtin(name string) bool {
 		return slices.Contains(lifecycleCommands, name)
 	}
 }
+
 func (p Project) Actions() []Action {
 	var actions []Action
 	for _, a := range []struct{ usage, description string }{
@@ -51,7 +52,8 @@ func (p Project) Actions() []Action {
 	}
 	return actions
 }
-func runProjectAction(id, action string, args []string) error {
+
+func RunAction(id, action string, args []string) error {
 	if action == "route" {
 		if len(args) != 2 {
 			return errors.New("usage: vlt PROJECT route LABEL PORT")
@@ -60,7 +62,7 @@ func runProjectAction(id, action string, args []string) error {
 		if err != nil {
 			return err
 		}
-		return addRoute(id, args[0], port)
+		return AddRoute(id, args[0], port)
 	}
 	run := func() error {
 		list, err := registeredProjects()

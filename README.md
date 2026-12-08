@@ -1,12 +1,12 @@
 # Veletta
 
-<img src="ui/brand/veletta-marchio.svg" alt="Veletta" width="320">
+<img src="pkg/dashboard/ui/brand/veletta-marchio.svg" alt="Veletta" width="320">
 
 Switch worktrees. Your stack and tests follow.
 
 Veletta is a Go CLI for running several local Tilt projects. The command is `vlt`. Its registry maps a short project ID to a checkout, a Kind cluster, a Tilt port and HTTPS routes. The dashboard reads the registry even when Docker is not running.
 
-Run `vlt llm` to print the agent guide bundled with your installed version. It covers project discovery, startup, worktree selection and running project checks. The source is [llm.txt](llm.txt).
+Run `vlt llm` to print the agent guide bundled with your installed version. It covers project discovery, startup, worktree selection and running project checks. The source is [llm.txt](pkg/cli/llm.txt).
 
 Use `vlt PROJECT --help` to see the actions and profile commands for a registered project. Run `vlt completion --help` for shell completion instructions.
 
@@ -138,7 +138,7 @@ The same action is available on the project page of the dashboard. It publishes 
 ## License
 
 Veletta uses the [MIT License](LICENSE). The bundled htmx library uses the
-[Zero-Clause BSD license](ui/vendor/LICENSE).
+[Zero-Clause BSD license](pkg/dashboard/ui/vendor/LICENSE).
 
 The dashboard refreshes resource status and namespace usage every 15 seconds.
 Open a project to see Deployments, StatefulSets, DaemonSets, Jobs and CronJobs directly from Kubernetes, even when Tilt is stopped. CPU is measured in

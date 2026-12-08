@@ -1,9 +1,8 @@
-package project
+package dashboard
 
 import (
 	"bytes"
 	"embed"
-	"errors"
 	"fmt"
 	"html/template"
 	"log"
@@ -13,8 +12,9 @@ import (
 	"sort"
 	"strconv"
 	"sync"
-	"syscall"
 	"time"
+
+	"github.com/ludusrusso/veletta/pkg/project"
 )
 
 //go:embed ui/dashboard.html
@@ -30,7 +30,7 @@ var htmxJS []byte
 var brandAssets embed.FS
 
 type projectCard struct {
-	Project
+	project.Project
 	ResourceSummary, CPU, Memory string
 	Children                     []string
 	Resources                    []resourceRow
@@ -48,7 +48,7 @@ func localHost(host string) bool {
 	return host == "localhost" || (ip != nil && ip.IsLoopback())
 }
 
-func serveUI(addr string) error {
+func Serve(addr string) error {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil || !localHost(host) {
 		return fmt.Errorf("dashboard requires a loopback address and port, got %q", addr)
@@ -75,12 +75,12 @@ func serveUI(addr string) error {
 		fmt.Fprint(w, dashboardCSS)
 	})
 	show := func(w http.ResponseWriter, r *http.Request, message string, status int) {
-		all, err := managedProjects()
+		all, err := project.List()
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		family := func(p Project) string {
+		family := func(p project.Project) string {
 			if p.Parent != "" {
 				return p.Parent
 			}
@@ -121,7 +121,7 @@ func serveUI(addr string) error {
 			}
 			if id != "" {
 				var routeErr error
-				card.Routes, routeErr = p.dashboardRoutes()
+				card.Routes, routeErr = p.RouteDestinations()
 				if routeErr != nil {
 					page.Message = routeErr.Error()
 				}
@@ -178,7 +178,7 @@ func serveUI(addr string) error {
 			show(w, r, "Enter a local port between 1 and 65535.", http.StatusBadRequest)
 			return
 		}
-		if err := addRoute(r.PathValue("id"), r.PostForm.Get("label"), port); err != nil {
+		if err := project.AddRoute(r.PathValue("id"), r.PostForm.Get("label"), port); err != nil {
 			show(w, r, err.Error(), http.StatusBadRequest)
 			return
 		}
@@ -222,7 +222,7 @@ func monitorSharedRoutes(done <-chan struct{}) {
 		case <-done:
 			return
 		case <-ticker.C:
-			list, err := managedProjects()
+			list, err := project.List()
 			if err != nil {
 				log.Print(err)
 				continue
@@ -231,43 +231,11 @@ func monitorSharedRoutes(done <-chan struct{}) {
 				if p.Namespace == "" {
 					continue
 				}
-				err = projectRouteSync(p)
+				err = project.SyncRoutes(p)
 				if err != nil {
 					log.Printf("routes for %s: %v", p.ID, err)
 				}
 			}
 		}
 	}
-}
-func projectRouteSync(p Project) error {
-	err := withLockMode("project-"+p.ID, syscall.LOCK_EX|syscall.LOCK_NB, func() error {
-		r, err := runtimeFor(p)
-		if err != nil {
-			return err
-		}
-		pid, err := r.Tilt().PID()
-		if err != nil || pid == 0 {
-			return err
-		}
-		owned, err := r.Tilt().Owns(r.dir, pid)
-		if err != nil || !owned {
-			return err
-		}
-		return r.syncSharedRoutes()
-	})
-	if errors.Is(err, syscall.EWOULDBLOCK) {
-		return nil
-	}
-	return err
-}
-
-func (p Project) dashboardRoutes() (map[string]int, error) {
-	if p.Namespace == "" {
-		return p.nativeRoutes(), nil
-	}
-	rt, err := runtimeFor(p)
-	if err != nil {
-		return nil, err
-	}
-	return rt.sharedRoutes()
 }

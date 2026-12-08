@@ -26,17 +26,17 @@ func TestConcurrentRegistrations(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if err := register(profile, ""); err != nil {
+			if err := Register(profile, ""); err != nil {
 				t.Error(err)
 			}
 		}()
 	}
 	wg.Wait()
-	list, err := managedProjects()
+	list, err := List()
 	if err != nil || len(list) != 10 {
 		t.Fatalf("registry: %d projects, error %v", len(list), err)
 	}
-	if err := register(filepath.Join(dir, "demo-1.json"), ""); err == nil {
+	if err := Register(filepath.Join(dir, "demo-1.json"), ""); err == nil {
 		t.Fatal("duplicate registration succeeded")
 	}
 }
@@ -61,7 +61,7 @@ func TestSharedProfilesRequireUniqueNamespaceAndPort(t *testing.T) {
 		if err := os.WriteFile(file, []byte(profile), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if err := register(file, dir); (err == nil) != tc.ok {
+		if err := Register(file, dir); (err == nil) != tc.ok {
 			t.Fatalf("case %d: %v", i, err)
 		}
 	}
@@ -78,10 +78,10 @@ func TestRegisterYAMLCheckout(t *testing.T) {
 	if err := os.WriteFile(path, profile, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := register(dir, ""); err != nil {
+	if err := Register(dir, ""); err != nil {
 		t.Fatal(err)
 	}
-	list, err := managedProjects()
+	list, err := List()
 	if err != nil || len(list) != 1 || list[0].Root != dir || list[0].Namespace != "sample" || list[0].Cluster != "veletta" {
 		t.Fatalf("registered checkouts: %v, %v", list, err)
 	}
@@ -89,7 +89,7 @@ func TestRegisterYAMLCheckout(t *testing.T) {
 		if err := os.WriteFile(path, append(profile, invalid...), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if err := register(dir, ""); err == nil {
+		if err := Register(dir, ""); err == nil {
 			t.Fatalf("accepted invalid YAML: %s", invalid)
 		}
 	}
@@ -126,12 +126,12 @@ func TestLegacyRegistrationIsInactiveUntilReplaced(t *testing.T) {
 	if err := saveProjects([]Project{legacy, current}); err != nil {
 		t.Fatal(err)
 	}
-	list, err := managedProjects()
+	list, err := List()
 	if err != nil || len(list) != 1 || list[0].ID != current.ID {
 		t.Fatalf("active list: %+v (%v)", list, err)
 	}
 	for _, args := range [][]string{{"start"}, {"smoke"}, {"route", "app", "18002"}} {
-		if err := Execute(append([]string{"old"}, args...)); err == nil || !strings.Contains(err.Error(), "retired") {
+		if err := RunAction("old", args[0], args[1:]); err == nil || !strings.Contains(err.Error(), "retired") {
 			t.Fatalf("legacy %v: %v", args, err)
 		}
 	}
@@ -146,12 +146,12 @@ func TestLegacyRegistrationIsInactiveUntilReplaced(t *testing.T) {
 		if err := os.WriteFile(profile, []byte(data), 0600); err != nil {
 			t.Fatal(err)
 		}
-		err := register(root, "")
+		err := Register(root, "")
 		if (err != nil) != (port == 18001) {
 			t.Fatalf("replace with port %d: %v", port, err)
 		}
 	}
-	if err := Execute([]string{"old", "smoke"}); err != nil {
+	if err := RunAction("old", "smoke", nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "native-tested")); err != nil {

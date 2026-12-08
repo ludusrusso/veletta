@@ -5,14 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/ludusrusso/veletta/pkg/routes"
-	"github.com/ludusrusso/veletta/pkg/tilt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/ludusrusso/veletta/pkg/routes"
+	"github.com/ludusrusso/veletta/pkg/tilt"
 )
 
 // Each native project keeps its own kubeconfig, Tilt log and ownership records.
@@ -22,7 +23,7 @@ type projectRuntime struct {
 }
 
 func runtimeFor(p Project) (*projectRuntime, error) {
-	base, err := stateDir()
+	base, err := StateDir()
 	if err != nil {
 		return nil, err
 	}
@@ -234,4 +235,18 @@ func (r *projectRuntime) native(action string, args []string) error {
 
 func (r *projectRuntime) startTilt() error {
 	return r.Tilt().Start(r.dir, r.cmd("tilt", "up", "--stream", "--context", "kind-"+r.Cluster, "--port", strconv.Itoa(r.TiltPort)))
+}
+
+func (p Project) KubectlOutput(ctx context.Context, args ...string) ([]byte, error) {
+	r, err := runtimeFor(p)
+	if err != nil {
+		return nil, err
+	}
+	scope := []string{"kubectl", "--context", "kind-" + p.Cluster}
+	if p.Namespace != "" {
+		scope = append(scope, "--namespace", p.Namespace)
+	} else {
+		scope = append(scope, "--kubeconfig", filepath.Join(r.dir, "kubeconfig"), "--all-namespaces")
+	}
+	return r.cmdContext(ctx, append(scope, args...)...).Output()
 }

@@ -1,4 +1,4 @@
-package project
+package dashboard
 
 import (
 	"errors"
@@ -12,14 +12,15 @@ import (
 	"strings"
 
 	kservice "github.com/kardianos/service"
+	"github.com/ludusrusso/veletta/pkg/project"
 )
 
 const (
-	serviceID     = "localhost.stacked.satl"
-	dashboardAddr = "127.0.0.1:17640"
+	serviceID   = "localhost.stacked.satl"
+	DefaultAddr = "127.0.0.1:17640"
 )
 
-func service(action string) error {
+func Service(action string) error {
 	config := &kservice.Config{
 		Name:        serviceID,
 		DisplayName: "Veletta dashboard",
@@ -59,7 +60,7 @@ func service(action string) error {
 	}
 	switch action {
 	case "status":
-		fmt.Printf("Dashboard service: %s\nURL: http://%s\n", state, dashboardAddr)
+		fmt.Printf("Dashboard service: %s\nURL: http://%s\n", state, DefaultAddr)
 		return nil
 	case "install":
 		if runtime.GOOS == "darwin" && !installed && state != "not installed" {
@@ -143,7 +144,7 @@ func configureDashboardService(config *kservice.Config) error {
 	if strings.Contains(bin, "/go-build") {
 		return errors.New("install the vlt binary before installing the dashboard service")
 	}
-	state, err := stateDir()
+	state, err := project.StateDir()
 	if err != nil {
 		return err
 	}
@@ -180,7 +181,7 @@ func checkLaunchAgentSettings(path string) error {
 	if err != nil {
 		return err
 	}
-	state, err := stateDir()
+	state, err := project.StateDir()
 	if err != nil {
 		return err
 	}

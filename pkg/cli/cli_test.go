@@ -1,23 +1,26 @@
-package project
+package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ludusrusso/veletta/pkg/project"
 )
 
 func TestCLIHelpAndCompletion(t *testing.T) {
 	t.Setenv("SATL_HOME", t.TempDir())
-	project := Project{
+	demo := project.Project{
 		ID:       "demo",
 		Root:     t.TempDir(),
 		Commands: map[string][]string{"smoke": {"/bin/false"}},
 	}
-	if err := saveProjects([]Project{project}); err != nil {
+	if err := saveProjects([]project.Project{demo}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -57,19 +60,19 @@ func TestCLIForwardsProfileArgumentsAndExitError(t *testing.T) {
 	t.Setenv("SATL_HOME", t.TempDir())
 	root := t.TempDir()
 	path := filepath.Join(root, "args")
-	project := Project{
+	demo := project.Project{
 		ID:   "demo",
 		Root: root,
 		Commands: map[string][]string{
 			"smoke": {"/bin/sh", "-c", `printf '%s\n' "$@" > "$0"; exit 37`, path},
 		},
 	}
-	llm := project
+	llm := demo
 	llm.ID = "llm"
-	completion := project
+	completion := demo
 	completion.ID = "completion"
-	completion.Commands = map[string][]string{"bash": project.Commands["smoke"]}
-	if err := saveProjects([]Project{project, llm, completion}); err != nil {
+	completion.Commands = map[string][]string{"bash": demo.Commands["smoke"]}
+	if err := saveProjects([]project.Project{demo, llm, completion}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -92,4 +95,33 @@ func TestCLIForwardsProfileArgumentsAndExitError(t *testing.T) {
 			t.Fatalf("profile received %q, want %q", got, want)
 		}
 	}
+}
+
+func TestSwiftBarCount(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("SATL_HOME", dir)
+	for _, tc := range []struct{ registry, count string }{{"[]", "0"}, {"{", "?"}} {
+		if err := os.WriteFile(filepath.Join(dir, "projects.json"), []byte(tc.registry), 0600); err != nil {
+			t.Fatal(err)
+		}
+		args := []string{"service", "swiftbar"}
+		cmd := newRootCommand(args)
+		var out bytes.Buffer
+		cmd.SetOut(&out)
+		cmd.SetArgs(args)
+		if err := cmd.Execute(); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasPrefix(out.String(), tc.count+" |") || !strings.Contains(out.String(), "\n---\nApri dashboard | href=http://127.0.0.1:17640/\n") {
+			t.Fatalf("unexpected menu: %q", out.String())
+		}
+	}
+}
+
+func saveProjects(projects []project.Project) error {
+	data, err := json.Marshal(projects)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(os.Getenv("SATL_HOME"), "projects.json"), data, 0600)
 }

@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"syscall"
 )
 
 const sharedGatewayPort = 18180
@@ -121,7 +122,7 @@ func discoverSharedRoutes(project Project, parsed []sharedHTTPRoute) (map[string
 	if wildcard != "" && routes[strings.TrimPrefix(wildcard, "*.")] == 0 {
 		problems = append(problems, fmt.Errorf("hostname %q needs a concrete hostname for Portless", wildcard))
 	}
-	host := project.tiltHost()
+	host := project.TiltHost()
 	if routes[host] != 0 {
 		problems = append(problems, fmt.Errorf("Tilt hostname %q is also used by an HTTPRoute", host))
 	}
@@ -149,4 +150,37 @@ func (r *projectRuntime) sharedRoutes() (map[string]int, error) {
 func (r *projectRuntime) syncSharedRoutes() error {
 	desired, discoveryErr := r.sharedRoutes()
 	return r.aliases().Reconcile(desired, discoveryErr)
+}
+
+func SyncRoutes(p Project) error {
+	err := withLockMode("project-"+p.ID, syscall.LOCK_EX|syscall.LOCK_NB, func() error {
+		r, err := runtimeFor(p)
+		if err != nil {
+			return err
+		}
+		pid, err := r.Tilt().PID()
+		if err != nil || pid == 0 {
+			return err
+		}
+		owned, err := r.Tilt().Owns(r.dir, pid)
+		if err != nil || !owned {
+			return err
+		}
+		return r.syncSharedRoutes()
+	})
+	if errors.Is(err, syscall.EWOULDBLOCK) {
+		return nil
+	}
+	return err
+}
+
+func (p Project) RouteDestinations() (map[string]int, error) {
+	if p.Namespace == "" {
+		return p.nativeRoutes(), nil
+	}
+	rt, err := runtimeFor(p)
+	if err != nil {
+		return nil, err
+	}
+	return rt.sharedRoutes()
 }

@@ -3,13 +3,13 @@ package main
 import (
 	"errors"
 	"fmt"
-	"github.com/ludusrusso/veletta/pkg/project"
+	"github.com/ludusrusso/veletta/pkg/cli"
 	"os"
 	"os/exec"
 )
 
 func main() {
-	if err := project.Execute(os.Args[1:]); err != nil {
+	if err := cli.Execute(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && exit.ExitCode() > 0 {

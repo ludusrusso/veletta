@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	yaml "go.yaml.in/yaml/v3"
 	"io"
 	"maps"
 	"net/url"
@@ -14,6 +13,8 @@ import (
 	"slices"
 	"sort"
 	"syscall"
+
+	yaml "go.yaml.in/yaml/v3"
 )
 
 type Project struct {
@@ -35,7 +36,7 @@ type Project struct {
 
 var labelPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
-func stateDir() (string, error) {
+func StateDir() (string, error) {
 	if home := os.Getenv("SATL_HOME"); home != "" {
 		return filepath.Abs(home)
 	}
@@ -46,8 +47,9 @@ func stateDir() (string, error) {
 func withLock(name string, fn func() error) error {
 	return withLockMode(name, syscall.LOCK_EX, fn)
 }
+
 func withLockMode(name string, mode int, fn func() error) error {
-	dir, err := stateDir()
+	dir, err := StateDir()
 	if err != nil {
 		return err
 	}
@@ -79,7 +81,7 @@ func (p Project) lifecycleOverride() string {
 
 // Older registries can contain stacks whose lifecycle belongs to an external CLI.
 // Exclude the entire entry so none of its actions can target that unmanaged stack.
-func managedProjects() ([]Project, error) {
+func List() ([]Project, error) {
 	list, err := registeredProjects()
 	if err != nil {
 		return nil, err
@@ -88,7 +90,7 @@ func managedProjects() ([]Project, error) {
 }
 
 func registeredProjects() ([]Project, error) {
-	dir, err := stateDir()
+	dir, err := StateDir()
 	if err != nil {
 		return nil, err
 	}
@@ -105,7 +107,7 @@ func registeredProjects() ([]Project, error) {
 }
 
 func saveProjects(list []Project) error {
-	dir, err := stateDir()
+	dir, err := StateDir()
 	if err != nil {
 		return err
 	}
@@ -139,13 +141,13 @@ func projectIndex(list []Project, id string) (int, error) {
 
 func validPort(n int) bool { return n > 0 && n <= 65535 }
 
-func (p Project) tiltHost() string { return "tilt." + p.ID + ".localhost" }
+func (p Project) TiltHost() string { return "tilt." + p.ID + ".localhost" }
 
 // Keep the generated alias out of the user's saved routes.
 func (p Project) nativeRoutes() map[string]int {
 	routes := map[string]int{}
 	maps.Copy(routes, p.Routes)
-	routes[p.tiltHost()] = p.TiltPort
+	routes[p.TiltHost()] = p.TiltPort
 	return routes
 }
 
@@ -159,8 +161,8 @@ func validate(p Project) error {
 	if name := p.lifecycleOverride(); name != "" {
 		return fmt.Errorf("command %q is managed by Veletta and cannot be overridden", name)
 	}
-	if p.TiltHostname != "" && p.TiltHostname != p.tiltHost() {
-		return fmt.Errorf("Tilt hostname is derived from the project id: %s", p.tiltHost())
+	if p.TiltHostname != "" && p.TiltHostname != p.TiltHost() {
+		return fmt.Errorf("Tilt hostname is derived from the project id: %s", p.TiltHost())
 	}
 	if p.Namespace != "" {
 		if len(p.Routes) > 0 {
@@ -198,7 +200,7 @@ func validate(p Project) error {
 		}
 	}
 	for host, port := range p.Routes {
-		if projectListener(p.ID, host) == "" || !isConcreteHostname(host) || !validPort(port) || host == p.tiltHost() {
+		if projectListener(p.ID, host) == "" || !isConcreteHostname(host) || !validPort(port) || host == p.TiltHost() {
 			return fmt.Errorf("invalid HTTPS route %q for project %s", host, p.ID)
 		}
 	}
@@ -213,7 +215,7 @@ func validate(p Project) error {
 	return nil
 }
 
-func register(path, checkout string) error {
+func Register(path, checkout string) error {
 	info, err := os.Stat(path)
 	if err != nil {
 		return err
@@ -317,7 +319,7 @@ func register(path, checkout string) error {
 	})
 }
 
-func addRoute(id, label string, port int) error {
+func AddRoute(id, label string, port int) error {
 	if !labelPattern.MatchString(id) || !labelPattern.MatchString(label) || !validPort(port) {
 		return errors.New("provide a DNS label and a port between 1 and 65535")
 	}
@@ -354,3 +356,5 @@ func addRoute(id, label string, port int) error {
 		})
 	})
 }
+
+func ValidID(id string) bool { return labelPattern.MatchString(id) }

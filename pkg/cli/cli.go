@@ -1,10 +1,13 @@
-package project
+package cli
 
 import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
 
+	"github.com/ludusrusso/veletta/pkg/dashboard"
+	"github.com/ludusrusso/veletta/pkg/project"
+	"github.com/ludusrusso/veletta/pkg/swiftbar"
 	"github.com/spf13/cobra"
 )
 
@@ -41,7 +44,7 @@ func newRootCommand(args []string) *cobra.Command {
 			Use:   "setup",
 			Short: "Set up the shared Kind cluster",
 			Args:  cobra.NoArgs,
-			RunE:  func(_ *cobra.Command, _ []string) error { return setupPlatform() },
+			RunE:  func(_ *cobra.Command, _ []string) error { return project.SetupPlatform() },
 		},
 		&cobra.Command{
 			Use:   "register CHECKOUT | PROFILE.yaml [CHECKOUT]",
@@ -52,7 +55,7 @@ func newRootCommand(args []string) *cobra.Command {
 				if len(args) == 2 {
 					checkout = args[1]
 				}
-				return register(args[0], checkout)
+				return project.Register(args[0], checkout)
 			},
 		},
 		newListCommand(),
@@ -61,11 +64,11 @@ func newRootCommand(args []string) *cobra.Command {
 			Short: "Run the dashboard in the foreground",
 			Args:  cobra.MaximumNArgs(1),
 			RunE: func(_ *cobra.Command, args []string) error {
-				addr := dashboardAddr
+				addr := dashboard.DefaultAddr
 				if len(args) != 0 {
 					addr = args[0]
 				}
-				return serveUI(addr)
+				return dashboard.Serve(addr)
 			},
 		},
 		newServiceCommand(),
@@ -83,7 +86,7 @@ func newListCommand() *cobra.Command {
 		Short: "List registered projects",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			projects, err := managedProjects()
+			projects, err := project.List()
 			if err != nil {
 				return err
 			}
@@ -114,7 +117,7 @@ func newServiceCommand() *cobra.Command {
 		Use:   "swiftbar",
 		Short: "Print the SwiftBar menu for active projects",
 		Args:  cobra.NoArgs,
-		RunE:  func(cmd *cobra.Command, _ []string) error { return writeSwiftBar(cmd.OutOrStdout()) },
+		RunE:  func(cmd *cobra.Command, _ []string) error { return swiftbar.Write(cmd.OutOrStdout()) },
 	})
 	for _, action := range []struct{ name, description string }{
 		{"install", "Install and start the dashboard login service"},
@@ -125,7 +128,7 @@ func newServiceCommand() *cobra.Command {
 			Use:   action.name,
 			Short: action.description,
 			Args:  cobra.NoArgs,
-			RunE:  func(_ *cobra.Command, _ []string) error { return service(action.name) },
+			RunE:  func(_ *cobra.Command, _ []string) error { return dashboard.Service(action.name) },
 		})
 	}
 	return cmd
@@ -139,33 +142,33 @@ func addProjectCommands(root *cobra.Command, args []string) {
 
 	// Registry errors are reported by commands that require it. Help and
 	// unrelated commands can still run when the registry cannot be read.
-	projects, err := managedProjects()
+	projects, err := project.List()
 	if err != nil {
 		projects = nil
 	}
-	for _, project := range projects {
-		if !labelPattern.MatchString(project.ID) {
+	for _, p := range projects {
+		if !project.ValidID(p.ID) {
 			continue
 		}
-		switch existing := reserved[project.ID]; {
+		switch existing := reserved[p.ID]; {
 		case existing == nil:
-			cmd := newProjectCommand(project)
+			cmd := newProjectCommand(p)
 			root.AddCommand(cmd)
-			reserved[project.ID] = cmd
-		case project.ID == "llm", project.ID == "completion":
-			mergeProjectCommand(existing, newProjectCommand(project))
+			reserved[p.ID] = cmd
+		case p.ID == "llm", p.ID == "completion":
+			mergeProjectCommand(existing, newProjectCommand(p))
 		}
 	}
-	if len(args) > 0 && labelPattern.MatchString(args[0]) && reserved[args[0]] == nil {
+	if len(args) > 0 && project.ValidID(args[0]) && reserved[args[0]] == nil {
 		// Keep the runtime's lookup and errors for missing or retired projects.
-		project := newProjectCommand(Project{ID: args[0]})
-		project.RunE = func(_ *cobra.Command, args []string) error {
+		cmd := newProjectCommand(project.Project{ID: args[0]})
+		cmd.RunE = func(_ *cobra.Command, args []string) error {
 			if len(args) == 0 {
-				return fmt.Errorf("unknown project %q (see vlt list)", project.Name())
+				return fmt.Errorf("unknown project %q (see vlt list)", cmd.Name())
 			}
-			return runProjectAction(project.Name(), args[0], args[1:])
+			return project.RunAction(cmd.Name(), args[0], args[1:])
 		}
-		root.AddCommand(project)
+		root.AddCommand(cmd)
 	}
 }
 
@@ -191,20 +194,20 @@ func mergeProjectCommand(existing, project *cobra.Command) {
 	}
 }
 
-func newProjectCommand(project Project) *cobra.Command {
+func newProjectCommand(p project.Project) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:                project.ID,
-		Short:              "Manage project " + project.ID,
+		Use:                p.ID,
+		Short:              "Manage project " + p.ID,
 		DisableFlagParsing: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 || projectHelpRequested(args) {
 				return cmd.Help()
 			}
-			return runProjectAction(project.ID, args[0], args[1:])
+			return project.RunAction(p.ID, args[0], args[1:])
 		},
 	}
-	for _, action := range project.Actions() {
-		cmd.AddCommand(newProjectAction(project.ID, action.Usage, action.Description, action.Profile))
+	for _, action := range p.Actions() {
+		cmd.AddCommand(newProjectAction(p.ID, action.Usage, action.Description, action.Profile))
 	}
 	return cmd
 }
@@ -219,7 +222,7 @@ func newProjectAction(id, usage, description string, passthrough bool) *cobra.Co
 			if !passthrough && projectHelpRequested(args) {
 				return cmd.Help()
 			}
-			return runProjectAction(id, cmd.Name(), args)
+			return project.RunAction(id, cmd.Name(), args)
 		},
 	}
 }

@@ -1,10 +1,9 @@
-package project
+package dashboard
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -114,18 +113,8 @@ func (w observedWorkload) row() resourceRow {
 
 func (card *projectCard) observe(ctx context.Context) {
 	card.ResourceSummary = "Workloads unavailable"
-	r, err := runtimeFor(card.Project)
-	if err != nil {
-		return
-	}
-	args := []string{"kubectl", "--context", "kind-" + card.Cluster}
-	if card.Namespace != "" {
-		args = append(args, "--namespace", card.Namespace)
-	} else {
-		args = append(args, "--kubeconfig", filepath.Join(r.dir, "kubeconfig"), "--all-namespaces")
-	}
 	workloadCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	out, err := r.cmdContext(workloadCtx, append(args, "get", "deployments,statefulsets,daemonsets,jobs,cronjobs", "-o", "json")...).Output()
+	out, err := card.KubectlOutput(workloadCtx, "get", "deployments,statefulsets,daemonsets,jobs,cronjobs", "-o", "json")
 	cancel()
 	var list struct{ Items []observedWorkload }
 	if err == nil && json.Unmarshal(out, &list) == nil {
@@ -155,7 +144,7 @@ func (card *projectCard) observe(ctx context.Context) {
 	if card.Namespace != "" {
 		metricsCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
-		out, err := r.cmdContext(metricsCtx, "kubectl", "--context", "kind-"+card.Cluster, "--namespace", card.Namespace, "top", "pod", "--sum", "--no-headers").Output()
+		out, err := card.KubectlOutput(metricsCtx, "top", "pod", "--sum", "--no-headers")
 		if err == nil {
 			card.CPU, card.Memory = namespaceTotal(string(out))
 		}

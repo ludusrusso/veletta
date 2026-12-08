@@ -21,6 +21,7 @@ type Publisher struct {
 func NewPublisher(dir string, command func(...string) *exec.Cmd) Publisher {
 	return Publisher{dir: dir, cmd: command}
 }
+
 func (r Publisher) tool(args ...string) error {
 	c := r.cmd(args...)
 	c.Stdin = os.Stdin

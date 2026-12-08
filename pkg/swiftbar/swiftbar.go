@@ -1,4 +1,4 @@
-package project
+package swiftbar
 
 import (
 	_ "embed"
@@ -12,13 +12,16 @@ import (
 	"strings"
 	"sync"
 	"unicode"
+
+	"github.com/ludusrusso/veletta/pkg/dashboard"
+	"github.com/ludusrusso/veletta/pkg/project"
 )
 
-//go:embed swiftbar/icon.png
+//go:embed icon.png
 var swiftBarIcon []byte
 
-func writeSwiftBar(out io.Writer) error {
-	projects, err := managedProjects()
+func Write(out io.Writer) error {
+	projects, err := project.List()
 	menus := make([]string, len(projects))
 	unknown := make([]bool, len(projects))
 	var wg sync.WaitGroup
@@ -43,13 +46,13 @@ func writeSwiftBar(out io.Writer) error {
 	if err != nil || slices.Contains(unknown, true) {
 		count = "?"
 	}
-	_, err = fmt.Fprintf(out, "%s | templateImage=%s width=18 height=18 dropdown=false\n---\nApri dashboard | href=http://%s/\n%s", count, base64.StdEncoding.EncodeToString(swiftBarIcon), dashboardAddr, strings.Join(menus, ""))
+	_, err = fmt.Fprintf(out, "%s | templateImage=%s width=18 height=18 dropdown=false\n---\nApri dashboard | href=http://%s/\n%s", count, base64.StdEncoding.EncodeToString(swiftBarIcon), dashboard.DefaultAddr, strings.Join(menus, ""))
 	return err
 }
 
-func swiftBarProject(p Project) string {
+func swiftBarProject(p project.Project) string {
 	var menu strings.Builder
-	fmt.Fprintf(&menu, "%s\n--Dashboard del progetto | href=http://%s/projects/%s\n", p.ID, dashboardAddr, p.ID)
+	fmt.Fprintf(&menu, "%s\n--Dashboard del progetto | href=http://%s/projects/%s\n", p.ID, dashboard.DefaultAddr, p.ID)
 	seen := map[string]bool{}
 	link := func(name, raw string) {
 		u, err := url.Parse(raw)
@@ -80,12 +83,12 @@ func swiftBarProject(p Project) string {
 	for _, name := range slices.Sorted(maps.Keys(p.Links)) {
 		link(name, p.Links[name])
 	}
-	routes, err := p.dashboardRoutes()
+	routes, err := p.RouteDestinations()
 	for _, host := range slices.Sorted(maps.Keys(routes)) {
 		link(host, "https://"+host)
 	}
 	if err != nil {
-		link(p.tiltHost(), "https://"+p.tiltHost())
+		link(p.TiltHost(), "https://"+p.TiltHost())
 		menu.WriteString("--Route non disponibili\n")
 	}
 	return menu.String()

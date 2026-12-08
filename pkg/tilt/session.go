@@ -69,14 +69,16 @@ func (r Session) PID() (int, error) {
 
 func (r Session) Owns(dir string, pid int) (bool, error) {
 	marker, err := os.ReadFile(filepath.Join(dir, "tilt.pid"))
-	return err == nil && pid > 0 && string(marker) == strconv.Itoa(pid), err
+	return err == nil && pid > 1 && string(marker) == strconv.Itoa(pid), err
 }
+
 func (r Session) RequireOwner(dir string, pid int) error {
 	if ok, _ := r.Owns(dir, pid); !ok {
 		return errors.New("Tilt process does not belong to this project")
 	}
 	return nil
 }
+
 func (r Session) Stop(dir string, pid int) error {
 	if pid == 0 {
 		return nil
@@ -84,21 +86,19 @@ func (r Session) Stop(dir string, pid int) error {
 	if err := r.RequireOwner(dir, pid); err != nil {
 		return err
 	}
-	var err error
-	if pid != 0 {
-		if err = syscall.Kill(pid, syscall.SIGTERM); err != nil && !errors.Is(err, syscall.ESRCH) {
-			return err
+	if err := syscall.Kill(pid, syscall.SIGTERM); err != nil && !errors.Is(err, syscall.ESRCH) {
+		return err
+	}
+	deadline := time.Now().Add(30 * time.Second)
+	for syscall.Kill(pid, 0) == nil {
+		if time.Now().After(deadline) {
+			return errors.New("Tilt did not stop in 30s")
 		}
-		deadline := time.Now().Add(30 * time.Second)
-		for syscall.Kill(pid, 0) == nil {
-			if time.Now().After(deadline) {
-				return errors.New("Tilt did not stop in 30s")
-			}
-			time.Sleep(150 * time.Millisecond)
-		}
+		time.Sleep(150 * time.Millisecond)
 	}
 	return nil
 }
+
 func (r Session) Start(dir string, c *exec.Cmd) error {
 	logPath := filepath.Join(dir, "tilt.log")
 	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)

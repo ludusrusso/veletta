@@ -14,7 +14,7 @@ func TestForkCannotBeForkedOrReplaced(t *testing.T) {
 	if err := saveProjects([]Project{p}); err != nil {
 		t.Fatal(err)
 	}
-	if err := Execute([]string{"fy-2", "fork", "fy-3"}); err == nil || !strings.Contains(err.Error(), "already a fork") {
+	if err := RunAction("fy-2", "fork", []string{"fy-3"}); err == nil || !strings.Contains(err.Error(), "already a fork") {
 		t.Fatalf("nested fork: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "Tiltfile"), nil, 0600); err != nil {
@@ -23,7 +23,7 @@ func TestForkCannotBeForkedOrReplaced(t *testing.T) {
 	if err := prepareForkCheckout(Project{}, p); err != nil {
 		t.Fatal(err)
 	}
-	if err := register(dir, ""); err == nil || !strings.Contains(err.Error(), "registered fork") {
+	if err := Register(dir, ""); err == nil || !strings.Contains(err.Error(), "registered fork") {
 		t.Fatalf("replace fork: %v", err)
 	}
 	list, err := registeredProjects()

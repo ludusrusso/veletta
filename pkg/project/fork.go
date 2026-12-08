@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	yaml "go.yaml.in/yaml/v3"
 	"net"
 	"os"
 	"os/exec"
@@ -13,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+
+	yaml "go.yaml.in/yaml/v3"
 )
 
 // The parent project lock is held by runProjectAction. Serialize namespace
@@ -35,7 +36,7 @@ func forkProject(parent Project, name string) error {
 	if err != nil {
 		return err
 	}
-	if err = runProjectAction(name, "start", nil); err != nil {
+	if err = RunAction(name, "start", nil); err != nil {
 		return fmt.Errorf("fork %s is registered; retry with vlt %s start: %w", name, name, err)
 	}
 	return nil
@@ -51,7 +52,7 @@ func registerFork(parent Project, name string) error {
 			return fmt.Errorf("project %q already exists", name)
 		}
 	}
-	root, err := stateDir()
+	root, err := StateDir()
 	if err != nil {
 		return err
 	}
@@ -181,7 +182,7 @@ func runForkScript(root string, args ...string) error {
 }
 
 func removeFork(p Project) error {
-	root, err := stateDir()
+	root, err := StateDir()
 	if err != nil {
 		return err
 	}

@@ -1,4 +1,4 @@
-package project
+package dashboard
 
 import (
 	"encoding/json"

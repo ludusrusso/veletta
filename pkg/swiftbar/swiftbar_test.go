@@ -1,34 +1,16 @@
-package project
+package swiftbar
 
 import (
 	"bytes"
+	"encoding/json"
 	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-)
 
-func TestSwiftBarCount(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("SATL_HOME", dir)
-	for _, tc := range []struct{ registry, count string }{{"[]", "0"}, {"{", "?"}} {
-		if err := os.WriteFile(filepath.Join(dir, "projects.json"), []byte(tc.registry), 0600); err != nil {
-			t.Fatal(err)
-		}
-		args := []string{"service", "swiftbar"}
-		cmd := newRootCommand(args)
-		var out bytes.Buffer
-		cmd.SetOut(&out)
-		cmd.SetArgs(args)
-		if err := cmd.Execute(); err != nil {
-			t.Fatal(err)
-		}
-		if !strings.HasPrefix(out.String(), tc.count+" |") || !strings.Contains(out.String(), "\n---\nApri dashboard | href=http://127.0.0.1:17640/\n") {
-			t.Fatalf("unexpected menu: %q", out.String())
-		}
-	}
-}
+	"github.com/ludusrusso/veletta/pkg/project"
+)
 
 func TestSwiftBarActiveProjectWithUnavailableRoutes(t *testing.T) {
 	dir := t.TempDir()
@@ -47,13 +29,13 @@ func TestSwiftBarActiveProjectWithUnavailableRoutes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	p := Project{ID: "demo", Root: dir, Namespace: "demo", TiltPort: listener.Addr().(*net.TCPAddr).Port,
+	p := project.Project{ID: "demo", Root: dir, Namespace: "demo", TiltPort: listener.Addr().(*net.TCPAddr).Port,
 		Links: map[string]string{"Tilt UI": "https://tilt.demo.localhost:443/", "Site": "https://demo.localhost"}}
-	if err := saveProjects([]Project{p}); err != nil {
+	if err := saveProjects([]project.Project{p}); err != nil {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if err := writeSwiftBar(&out); err != nil {
+	if err := Write(&out); err != nil {
 		t.Fatal(err)
 	}
 	menu := out.String()
@@ -61,14 +43,22 @@ func TestSwiftBarActiveProjectWithUnavailableRoutes(t *testing.T) {
 		t.Fatal(menu)
 	}
 	delete(p.Links, "Tilt UI")
-	if err := saveProjects([]Project{p}); err != nil {
+	if err := saveProjects([]project.Project{p}); err != nil {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if err := writeSwiftBar(&out); err != nil {
+	if err := Write(&out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "--tilt.demo.localhost | href=https://tilt.demo.localhost") {
 		t.Fatal(out.String())
 	}
+}
+
+func saveProjects(projects []project.Project) error {
+	data, err := json.Marshal(projects)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(os.Getenv("SATL_HOME"), "projects.json"), data, 0600)
 }

@@ -18,7 +18,7 @@ import (
 //go:embed prototype/platform
 var platformAssets embed.FS
 
-func setupPlatform(project ...string) error {
+func SetupPlatform(project ...string) error {
 	return withLock("platform", func() error {
 		dir, err := os.MkdirTemp("", "satl-setup-")
 		if err != nil {
@@ -79,7 +79,7 @@ func (r *projectRuntime) shared(action string, args []string) error {
 		if r.Parent != "" {
 			return errors.New("fork namespace is missing; terminate the fork and create a fresh copy")
 		}
-		if err = setupPlatform(r.Namespace); err != nil {
+		if err = SetupPlatform(r.Namespace); err != nil {
 			return err
 		}
 		owner, err = lookup()
@@ -175,6 +175,7 @@ type workload struct {
 func (r *projectRuntime) kubectl(args ...string) *exec.Cmd {
 	return r.cmd(append([]string{"kubectl", "--context", "kind-" + r.Cluster, "-n", r.Namespace}, args...)...)
 }
+
 func (r *projectRuntime) clearReplicas() error {
 	err := os.Remove(filepath.Join(r.dir, "replicas.json"))
 	if errors.Is(err, os.ErrNotExist) {
@@ -182,6 +183,7 @@ func (r *projectRuntime) clearReplicas() error {
 	}
 	return err
 }
+
 func (r *projectRuntime) pauseWorkloads() error {
 	path := filepath.Join(r.dir, "replicas.json")
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
@@ -210,6 +212,7 @@ func (r *projectRuntime) pauseWorkloads() error {
 	cmd.Stderr = os.Stderr
 	return cmd.Run()
 }
+
 func (r *projectRuntime) resumeWorkloads() error {
 	data, err := os.ReadFile(filepath.Join(r.dir, "replicas.json"))
 	if errors.Is(err, os.ErrNotExist) {
