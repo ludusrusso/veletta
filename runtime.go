@@ -217,7 +217,7 @@ func (r *projectRuntime) releaseRoutesMatching(match func(portlessRoute) bool) e
 
 // The Tilt API identifies both the loaded Tiltfile and the session process.
 // Refuse to signal a different checkout even when its port matches the manifest.
-func (r *projectRuntime) tiltPID() (int, error) {
+func (r Project) tiltPID() (int, error) {
 	address := net.JoinHostPort("127.0.0.1", strconv.Itoa(r.TiltPort))
 	conn, err := net.DialTimeout("tcp", address, time.Second)
 	if errors.Is(err, syscall.ECONNREFUSED) {

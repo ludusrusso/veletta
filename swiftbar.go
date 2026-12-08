@@ -18,7 +18,7 @@ import (
 var swiftBarIcon []byte
 
 func writeSwiftBar(out io.Writer) error {
-	projects, err := activeProjects()
+	projects, err := managedProjects()
 	menus := make([]string, len(projects))
 	unknown := make([]bool, len(projects))
 	var wg sync.WaitGroup
@@ -26,18 +26,13 @@ func writeSwiftBar(out io.Writer) error {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			rt, e := runtimeFor(p)
-			if e != nil {
-				unknown[i] = true
-				return
-			}
-			pid, e := rt.tiltPID()
+			pid, e := p.tiltPID()
 			if e != nil {
 				unknown[i] = true
 				return
 			}
 			if pid != 0 {
-				menus[i] = swiftBarProject(rt)
+				menus[i] = swiftBarProject(p)
 			}
 		}()
 	}
@@ -52,9 +47,9 @@ func writeSwiftBar(out io.Writer) error {
 	return err
 }
 
-func swiftBarProject(rt *projectRuntime) string {
+func swiftBarProject(p Project) string {
 	var menu strings.Builder
-	fmt.Fprintf(&menu, "%s\n--Dashboard del progetto | href=http://%s/projects/%s\n", rt.ID, dashboardAddr, rt.ID)
+	fmt.Fprintf(&menu, "%s\n--Dashboard del progetto | href=http://%s/projects/%s\n", p.ID, dashboardAddr, p.ID)
 	seen := map[string]bool{}
 	link := func(name, raw string) {
 		u, err := url.Parse(raw)
@@ -64,6 +59,10 @@ func swiftBarProject(rt *projectRuntime) string {
 		if u.Path == "" {
 			u.Path = "/"
 		}
+		if u.Port() == "443" {
+			u.Host = u.Hostname()
+		}
+		u.Host = strings.ToLower(u.Host)
 		key := u.String()
 		if seen[key] {
 			return
@@ -78,18 +77,15 @@ func swiftBarProject(rt *projectRuntime) string {
 		safeURL := strings.NewReplacer(" ", "%20", "|", "%7C", "'", "%27", "\"", "%22", "\\", "%5C").Replace(raw)
 		fmt.Fprintf(&menu, "--%s | href=%s\n", title, safeURL)
 	}
-	for _, name := range slices.Sorted(maps.Keys(rt.Links)) {
-		link(name, rt.Links[name])
+	for _, name := range slices.Sorted(maps.Keys(p.Links)) {
+		link(name, p.Links[name])
 	}
-	routes := rt.nativeRoutes()
-	var err error
-	if rt.Namespace != "" {
-		routes, err = rt.sharedRoutes()
-	}
+	routes, err := p.dashboardRoutes()
 	for _, host := range slices.Sorted(maps.Keys(routes)) {
 		link(host, "https://"+host)
 	}
 	if err != nil {
+		link(p.tiltHost(), "https://"+p.tiltHost())
 		menu.WriteString("--Route non disponibili\n")
 	}
 	return menu.String()

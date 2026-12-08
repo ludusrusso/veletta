@@ -77,7 +77,7 @@ func serveUI(addr string) error {
 		fmt.Fprint(w, dashboardCSS)
 	})
 	show := func(w http.ResponseWriter, r *http.Request, message string, status int) {
-		all, err := activeProjects()
+		all, err := managedProjects()
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -122,16 +122,10 @@ func serveUI(addr string) error {
 				break
 			}
 			if id != "" {
-				if p.Namespace == "" {
-					card.Routes = p.nativeRoutes()
-				} else {
-					rt, e := runtimeFor(p)
-					if e == nil {
-						card.Routes, e = rt.sharedRoutes()
-					}
-					if e != nil {
-						page.Message = e.Error()
-					}
+				var routeErr error
+				card.Routes, routeErr = p.dashboardRoutes()
+				if routeErr != nil {
+					page.Message = routeErr.Error()
 				}
 				for _, other := range all {
 					if other.Parent == p.ID {
@@ -230,7 +224,7 @@ func monitorSharedRoutes(done <-chan struct{}) {
 		case <-done:
 			return
 		case <-ticker.C:
-			list, err := activeProjects()
+			list, err := managedProjects()
 			if err != nil {
 				log.Print(err)
 				continue
@@ -267,4 +261,15 @@ func projectRouteSync(p Project) error {
 		return nil
 	}
 	return err
+}
+
+func (p Project) dashboardRoutes() (map[string]int, error) {
+	if p.Namespace == "" {
+		return p.nativeRoutes(), nil
+	}
+	rt, err := runtimeFor(p)
+	if err != nil {
+		return nil, err
+	}
+	return rt.sharedRoutes()
 }

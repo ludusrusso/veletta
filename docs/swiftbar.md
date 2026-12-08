@@ -12,7 +12,7 @@ If route discovery fails for an active project, keep it in the count and retain 
 
 ## Installation
 
-On macOS, run `make install` and select a plugin folder in SwiftBar. From the Veletta checkout, install the plugin in that folder:
+On macOS, run `make install` and select a plugin folder in SwiftBar. For working dashboard links, start the dashboard with `vlt service install` or run `vlt serve` on its default port. From the Veletta checkout, install the plugin in that folder:
 
 ```sh
 ln -s "$PWD/swiftbar/veletta.15s.sh" "$(defaults read com.ameba.SwiftBar PluginDirectory)/veletta.15s.sh"

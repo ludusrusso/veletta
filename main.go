@@ -89,7 +89,7 @@ func newListCommand() *cobra.Command {
 		Short: "List registered projects",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			projects, err := activeProjects()
+			projects, err := managedProjects()
 			if err != nil {
 				return err
 			}
@@ -145,7 +145,7 @@ func addProjectCommands(root *cobra.Command, args []string) {
 
 	// Registry errors are reported by commands that require it. Help and
 	// unrelated commands can still run when the registry cannot be read.
-	projects, err := activeProjects()
+	projects, err := managedProjects()
 	if err != nil {
 		projects = nil
 	}

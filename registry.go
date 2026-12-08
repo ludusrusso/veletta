@@ -79,7 +79,7 @@ func (p Project) lifecycleOverride() string {
 
 // Older registries can contain stacks whose lifecycle belongs to an external CLI.
 // Exclude the entire entry so none of its actions can target that unmanaged stack.
-func activeProjects() ([]Project, error) {
+func managedProjects() ([]Project, error) {
 	list, err := registeredProjects()
 	if err != nil {
 		return nil, err

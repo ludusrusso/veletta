@@ -32,7 +32,7 @@ func TestConcurrentRegistrations(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	list, err := activeProjects()
+	list, err := managedProjects()
 	if err != nil || len(list) != 10 {
 		t.Fatalf("registry: %d projects, error %v", len(list), err)
 	}
@@ -81,7 +81,7 @@ func TestRegisterYAMLCheckout(t *testing.T) {
 	if err := register(dir, ""); err != nil {
 		t.Fatal(err)
 	}
-	list, err := activeProjects()
+	list, err := managedProjects()
 	if err != nil || len(list) != 1 || list[0].Root != dir || list[0].Namespace != "sample" || list[0].Cluster != "veletta" {
 		t.Fatalf("registered checkouts: %v, %v", list, err)
 	}
@@ -126,7 +126,7 @@ func TestLegacyRegistrationIsInactiveUntilReplaced(t *testing.T) {
 	if err := saveProjects([]Project{legacy, current}); err != nil {
 		t.Fatal(err)
 	}
-	list, err := activeProjects()
+	list, err := managedProjects()
 	if err != nil || len(list) != 1 || list[0].ID != current.ID {
 		t.Fatalf("active list: %+v (%v)", list, err)
 	}
