@@ -116,6 +116,12 @@ func newServiceCommand() *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
+	cmd.AddCommand(&cobra.Command{
+		Use:   "swiftbar",
+		Short: "Print the SwiftBar menu for active projects",
+		Args:  cobra.NoArgs,
+		RunE:  func(cmd *cobra.Command, _ []string) error { return writeSwiftBar(cmd.OutOrStdout()) },
+	})
 	for _, action := range []struct{ name, description string }{
 		{"install", "Install and start the dashboard login service"},
 		{"uninstall", "Stop and remove the dashboard login service"},

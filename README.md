@@ -33,6 +33,8 @@ Veletta provisions a fresh PVC for each bound `standard` filesystem claim. It te
 
 ## Dashboard
 
+On macOS, the [SwiftBar menu](docs/swiftbar.md) shows active projects and opens their dashboards and routes.
+
 The overview shows which projects are registered and the readiness of their Kubernetes workloads.
 
 ![FY and Kannon in the local projects dashboard](docs/screenshots/projects.png)
