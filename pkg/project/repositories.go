@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	yaml "go.yaml.in/yaml/v3"
 	"io"
 	"maps"
 	"os"
@@ -15,8 +16,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"go.yaml.in/yaml/v3"
 )
 
 type Repository struct {
@@ -171,7 +170,7 @@ func (r *projectRuntime) use(args []string) error {
 			return fmt.Errorf("expected %s in %s for repository %s", repo.Marker, path, name)
 		}
 	}
-	pid, err := r.tiltPID()
+	pid, err := r.Tilt().PID()
 	if err != nil {
 		return err
 	}

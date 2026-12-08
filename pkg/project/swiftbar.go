@@ -26,7 +26,7 @@ func writeSwiftBar(out io.Writer) error {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			pid, e := p.tiltPID()
+			pid, e := p.Tilt().PID()
 			if e != nil {
 				unknown[i] = true
 				return

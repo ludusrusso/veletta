@@ -5,15 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
+	"github.com/ludusrusso/veletta/pkg/tilt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
-	"time"
 )
 
 // Each native project keeps its own kubeconfig, Tilt log and ownership records.
@@ -215,53 +213,7 @@ func (r *projectRuntime) releaseRoutesMatching(match func(portlessRoute) bool) e
 	return nil
 }
 
-// The Tilt API identifies both the loaded Tiltfile and the session process.
-// Refuse to signal a different checkout even when its port matches the manifest.
-func (r Project) tiltPID() (int, error) {
-	address := net.JoinHostPort("127.0.0.1", strconv.Itoa(r.TiltPort))
-	conn, err := net.DialTimeout("tcp", address, time.Second)
-	if errors.Is(err, syscall.ECONNREFUSED) {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	conn.Close()
-	get := func(resource, path string) (string, error) {
-		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
-		defer cancel()
-		args := append([]string{"get"}, strings.Fields(resource)...)
-		args = append(args, "--port", strconv.Itoa(r.TiltPort), "-o", "jsonpath="+path)
-		c := exec.CommandContext(ctx, "tilt", args...)
-		c.Dir = r.Root
-		out, err := c.Output()
-		return strings.TrimSpace(string(out)), err
-	}
-	path, err := get("tiltfile", "{.items[0].spec.path}")
-	if err != nil {
-		return 0, fmt.Errorf("cannot identify service on port %d: %w", r.TiltPort, err)
-	}
-	owner, err := os.Stat(path)
-	if err != nil {
-		return 0, err
-	}
-	expected, err := os.Stat(filepath.Join(r.Root, "Tiltfile"))
-	if err != nil {
-		return 0, err
-	}
-	if !os.SameFile(owner, expected) {
-		return 0, fmt.Errorf("port %d serves another checkout: %s", r.TiltPort, path)
-	}
-	value, err := get("session Tiltfile", "{.status.pid}")
-	if err != nil {
-		return 0, err
-	}
-	pid, err := strconv.Atoi(value)
-	if err != nil || pid <= 1 {
-		return 0, fmt.Errorf("invalid Tilt PID %q", value)
-	}
-	return pid, nil
-}
+func (p Project) Tilt() tilt.Session { return tilt.Session{Root: p.Root, Port: p.TiltPort} }
 
 func (r *projectRuntime) nodes() ([]string, error) {
 	out, err := r.cmd("docker", "ps", "-a", "--filter", "label=io.x-k8s.kind.cluster="+r.Cluster, "--no-trunc", "--format", "{{.ID}}").Output()
@@ -278,7 +230,7 @@ func (r *projectRuntime) native(action string, args []string) error {
 	if len(args) > 0 && action != "terminate" && !jsonStatus {
 		return fmt.Errorf("unsupported arguments to %s: %v", action, args)
 	}
-	pid, err := r.tiltPID()
+	pid, err := r.Tilt().PID()
 	if err != nil {
 		return err
 	}
@@ -308,10 +260,8 @@ func (r *projectRuntime) native(action string, args []string) error {
 	if len(nodes) > 0 && string(owner) != identity(nodes) {
 		return fmt.Errorf("existing Kind nodes for %s are not owned by this project", r.Cluster)
 	}
-	pidPath := filepath.Join(r.dir, "tilt.pid")
 	if pid != 0 {
-		data, err := os.ReadFile(pidPath)
-		if err != nil || string(data) != strconv.Itoa(pid) || len(nodes) == 0 {
+		if err := r.Tilt().RequireOwner(r.dir, pid); err != nil || len(nodes) == 0 {
 			return fmt.Errorf("Tilt on %d is not owned by this project", r.TiltPort)
 		}
 	}
@@ -348,18 +298,10 @@ func (r *projectRuntime) native(action string, args []string) error {
 		}
 		return nil
 	}
-	if pid != 0 {
-		if err = syscall.Kill(pid, syscall.SIGTERM); err != nil && !errors.Is(err, syscall.ESRCH) {
-			return err
-		}
-		deadline := time.Now().Add(30 * time.Second)
-		for syscall.Kill(pid, 0) == nil {
-			if time.Now().After(deadline) {
-				return errors.New("Tilt did not stop in 30s")
-			}
-			time.Sleep(150 * time.Millisecond)
-		}
+	if err = r.Tilt().Stop(r.dir, pid); err != nil {
+		return err
 	}
+
 	if action == "stop" && len(nodes) > 0 {
 		return r.tool(append([]string{"docker", "stop"}, nodes...)...)
 	}
@@ -377,36 +319,5 @@ func (r *projectRuntime) native(action string, args []string) error {
 }
 
 func (r *projectRuntime) startTilt() error {
-	logPath := filepath.Join(r.dir, "tilt.log")
-	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	c := r.cmd("tilt", "up", "--stream", "--context", "kind-"+r.Cluster, "--port", strconv.Itoa(r.TiltPort))
-	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	c.Stdout = f
-	c.Stderr = f
-	if err = c.Start(); err != nil {
-		return err
-	}
-	done := make(chan error, 1)
-	go func() { done <- c.Wait() }()
-	deadline := time.Now().Add(45 * time.Second)
-	for time.Now().Before(deadline) {
-		select {
-		case <-done:
-			return fmt.Errorf("Tilt exited during startup; see %s", logPath)
-		case <-time.After(200 * time.Millisecond):
-		}
-		if pid, err := r.tiltPID(); err == nil && pid > 0 {
-			if err = os.WriteFile(filepath.Join(r.dir, "tilt.pid"), []byte(strconv.Itoa(pid)), 0600); err == nil {
-				return nil
-			}
-			_ = c.Process.Signal(syscall.SIGTERM)
-			return err
-		}
-	}
-	_ = c.Process.Signal(syscall.SIGTERM)
-	return fmt.Errorf("Tilt API did not become available; see %s", logPath)
+	return r.Tilt().Start(r.dir, r.cmd("tilt", "up", "--stream", "--context", "kind-"+r.Cluster, "--port", strconv.Itoa(r.TiltPort)))
 }

@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"go.yaml.in/yaml/v3"
+	yaml "go.yaml.in/yaml/v3"
 	"io"
 	"maps"
 	"net/url"

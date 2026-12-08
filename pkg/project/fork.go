@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	yaml "go.yaml.in/yaml/v3"
 	"net"
 	"os"
 	"os/exec"
@@ -12,8 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
-
-	"go.yaml.in/yaml/v3"
 )
 
 // The parent project lock is held by runProjectAction. Serialize namespace
@@ -116,13 +115,12 @@ func registerFork(parent Project, name string) error {
 	if err != nil {
 		return err
 	}
-	pid, err := rt.tiltPID()
+	pid, err := rt.Tilt().PID()
 	if err != nil {
 		return err
 	}
 	if pid != 0 {
-		marker, e := os.ReadFile(filepath.Join(rt.dir, "tilt.pid"))
-		if e != nil || string(marker) != strconv.Itoa(pid) {
+		if err := rt.Tilt().RequireOwner(rt.dir, pid); err != nil {
 			return errors.New("parent Tilt ownership mismatch")
 		}
 	}

@@ -13,8 +13,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
-	"time"
 )
 
 //go:embed prototype/platform
@@ -49,7 +47,7 @@ func (r *projectRuntime) shared(action string, args []string) error {
 	if len(args) > 0 && !(action == "status" && slices.Equal(args, []string{"--json"})) && !(action == "terminate" && slices.Equal(args, []string{"--yes"})) {
 		return fmt.Errorf("unsupported arguments to %s: %v", action, args)
 	}
-	pid, err := r.tiltPID()
+	pid, err := r.Tilt().PID()
 	if err != nil {
 		return err
 	}
@@ -57,9 +55,8 @@ func (r *projectRuntime) shared(action string, args []string) error {
 		return r.sharedStatus(pid, len(args) > 0)
 	}
 	if pid != 0 {
-		marker, err := os.ReadFile(filepath.Join(r.dir, "tilt.pid"))
-		if err != nil || string(marker) != strconv.Itoa(pid) {
-			return errors.New("Tilt process does not belong to this project")
+		if err := r.Tilt().RequireOwner(r.dir, pid); err != nil {
+			return err
 		}
 	}
 	admin := []string{"kubectl", "--kubeconfig", r.platformFile("kubeconfig"), "--context", "kind-" + r.Cluster}
@@ -124,18 +121,10 @@ func (r *projectRuntime) shared(action string, args []string) error {
 		}
 		return r.syncSharedRoutes()
 	}
-	if pid != 0 {
-		if err = syscall.Kill(pid, syscall.SIGTERM); err != nil && !errors.Is(err, syscall.ESRCH) {
-			return err
-		}
-		deadline := time.Now().Add(30 * time.Second)
-		for syscall.Kill(pid, 0) == nil {
-			if time.Now().After(deadline) {
-				return errors.New("Tilt did not stop in 30s")
-			}
-			time.Sleep(150 * time.Millisecond)
-		}
+	if err = r.Tilt().Stop(r.dir, pid); err != nil {
+		return err
 	}
+
 	if action == "terminate" {
 		err = r.tool(append(admin, "delete", "namespace", r.Namespace)...)
 		if err == nil {

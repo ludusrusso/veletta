@@ -10,8 +10,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"sync"
@@ -247,12 +245,12 @@ func projectRouteSync(p Project) error {
 		if err != nil {
 			return err
 		}
-		pid, err := r.tiltPID()
+		pid, err := r.Tilt().PID()
 		if err != nil || pid == 0 {
 			return err
 		}
-		owner, err := os.ReadFile(filepath.Join(r.dir, "tilt.pid"))
-		if err != nil || string(owner) != strconv.Itoa(pid) {
+		owned, err := r.Tilt().Owns(r.dir, pid)
+		if err != nil || !owned {
 			return err
 		}
 		return r.syncSharedRoutes()
