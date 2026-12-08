@@ -13,7 +13,7 @@ const acceptedParent = `{
   "parentRef": {
     "name": "local-stack",
     "namespace": "envoy-gateway-system",
-    "sectionName": "fy-sub"
+    "sectionName": "shop-sub"
   },
   "conditions": [
     {"type":"Accepted", "status":"True", "observedGeneration":2},
@@ -28,33 +28,33 @@ func parseSharedRoute(t *testing.T, parent string, hosts ...string) sharedHTTPRo
 		t.Fatal(err)
 	}
 	route.Metadata.Name = "test"
-	route.Metadata.Namespace = "fy"
+	route.Metadata.Namespace = "shop"
 	route.Metadata.Generation = 2
 	route.Spec.Hostnames = hosts
 	return route
 }
 
 func TestDiscoverSharedRoutes(t *testing.T) {
-	project := Project{ID: "fy", Namespace: "fy", TiltPort: 10410}
+	project := Project{ID: "shop", Namespace: "shop", TiltPort: 10410}
 	route := parseSharedRoute(t, acceptedParent,
-		"mocks.fy.localhost", "fy.localhost", "badfy.localhost",
-		"api.kannon.localhost", "*.fy.localhost")
-	apex := parseSharedRoute(t, strings.Replace(acceptedParent, "fy-sub", "fy", 1), "fy.localhost")
-	outsider := parseSharedRoute(t, acceptedParent, "outsider.fy.localhost")
-	outsider.Metadata.Namespace = "kannon"
+		"mocks.shop.localhost", "shop.localhost", "badshop.localhost",
+		"api.catalog.localhost", "*.shop.localhost")
+	apex := parseSharedRoute(t, strings.Replace(acceptedParent, "shop-sub", "shop", 1), "shop.localhost")
+	outsider := parseSharedRoute(t, acceptedParent, "outsider.shop.localhost")
+	outsider.Metadata.Namespace = "catalog"
 
 	routes, err := discoverSharedRoutes(project, []sharedHTTPRoute{route, apex, outsider})
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = discoverSharedRoutes(project, []sharedHTTPRoute{route})
-	if err == nil || !strings.Contains(err.Error(), `"*.fy.localhost" needs a concrete hostname`) {
+	if err == nil || !strings.Contains(err.Error(), `"*.shop.localhost" needs a concrete hostname`) {
 		t.Fatalf("expected wildcard diagnostic, got %v", err)
 	}
 	want := map[string]int{
-		"fy.localhost":       sharedGatewayPort,
-		"mocks.fy.localhost": sharedGatewayPort,
-		"tilt.fy.localhost":  10410,
+		"shop.localhost":       sharedGatewayPort,
+		"mocks.shop.localhost": sharedGatewayPort,
+		"tilt.shop.localhost":  10410,
 	}
 	if !maps.Equal(routes, want) {
 		t.Fatalf("routes = %v, want %v", routes, want)
@@ -68,16 +68,16 @@ func TestSharedRoutesRequireCurrentAcceptedAndResolvedParent(t *testing.T) {
 		{"wrong gateway", strings.Replace(acceptedParent, "local-stack", "other", 1)},
 		{"wrong gateway namespace", strings.Replace(acceptedParent, "envoy-gateway-system", "other", 1)},
 		{"wrong controller", strings.Replace(acceptedParent, "gateway.envoyproxy.io/gatewayclass-controller", "example.com/other", 1)},
-		{"wrong listener", strings.Replace(acceptedParent, "fy-sub", "kannon-sub", 1)},
+		{"wrong listener", strings.Replace(acceptedParent, "shop-sub", "catalog-sub", 1)},
 		{"rejected", strings.Replace(acceptedParent, "True", "False", 1)},
 		{"unresolved", strings.Replace(acceptedParent, `"ResolvedRefs", "status":"True"`, `"ResolvedRefs", "status":"False"`, 1)},
 		{"stale", strings.Replace(acceptedParent, "observedGeneration\":2", "observedGeneration\":1", 1)},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			route := parseSharedRoute(t, test.parent, "api.fy.localhost")
-			routes, err := discoverSharedRoutes(Project{ID: "fy", Namespace: "fy", TiltPort: 10410}, []sharedHTTPRoute{route})
-			if err != nil || len(routes) != 1 || routes["tilt.fy.localhost"] != 10410 {
+			route := parseSharedRoute(t, test.parent, "api.shop.localhost")
+			routes, err := discoverSharedRoutes(Project{ID: "shop", Namespace: "shop", TiltPort: 10410}, []sharedHTTPRoute{route})
+			if err != nil || len(routes) != 1 || routes["tilt.shop.localhost"] != 10410 {
 				t.Fatalf("routes = %v, error = %v", routes, err)
 			}
 		})
@@ -92,7 +92,7 @@ func TestAcceptedListenersRequiresConditionsFromSameParent(t *testing.T) {
 		t.Fatalf("listeners = %v, want none", got)
 	}
 	route = parseSharedRoute(t, acceptedOnly+","+acceptedParent)
-	if got := route.acceptedListeners(); !slices.Equal(got, []string{"fy-sub"}) {
-		t.Fatalf("listeners = %v, want [fy-sub]", got)
+	if got := route.acceptedListeners(); !slices.Equal(got, []string{"shop-sub"}) {
+		t.Fatalf("listeners = %v, want [shop-sub]", got)
 	}
 }

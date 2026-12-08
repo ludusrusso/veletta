@@ -15,24 +15,35 @@ import (
 	"strings"
 )
 
-//go:embed prototype/platform
+//go:embed platform
 var platformAssets embed.FS
 
-func SetupPlatform(project ...string) error {
+func SetupPlatform(namespaces ...string) error {
 	return withLock("platform", func() error {
 		dir, err := os.MkdirTemp("", "satl-setup-")
 		if err != nil {
 			return err
 		}
 		defer os.RemoveAll(dir)
-		assets, err := fs.Sub(platformAssets, "prototype/platform")
+		assets, err := fs.Sub(platformAssets, "platform")
 		if err != nil {
 			return err
 		}
 		if err = os.CopyFS(dir, assets); err != nil {
 			return err
 		}
-		cmd := exec.Command("bash", append([]string{filepath.Join(dir, "setup.sh")}, project...)...)
+		if len(namespaces) == 0 {
+			projects, err := List()
+			if err != nil {
+				return err
+			}
+			for _, p := range projects {
+				if p.Namespace != "" && p.Parent == "" && p.Cluster == "veletta" {
+					namespaces = append(namespaces, p.Namespace)
+				}
+			}
+		}
+		cmd := exec.Command("bash", append([]string{filepath.Join(dir, "setup.sh")}, namespaces...)...)
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		return cmd.Run()

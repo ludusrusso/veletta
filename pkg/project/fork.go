@@ -163,11 +163,11 @@ func prepareForkCheckout(parent, child Project) error {
 }
 
 func runForkScript(root string, args ...string) error {
-	script, err := platformAssets.ReadFile("prototype/platform/fork.py")
+	script, err := platformAssets.ReadFile("platform/fork.py")
 	if err != nil {
 		return err
 	}
-	manifest, err := platformAssets.ReadFile("prototype/platform/project.yaml")
+	manifest, err := platformAssets.ReadFile("platform/project.yaml")
 	if err != nil {
 		return err
 	}

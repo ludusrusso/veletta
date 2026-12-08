@@ -52,8 +52,8 @@ func TestSharedProfilesRequireUniqueNamespaceAndPort(t *testing.T) {
 		port          int
 		ok            bool
 	}{
-		{"fy", "fy", 11351, true}, {"kannon", "kannon", 11451, true},
-		{"duplicate", "fy", 11352, false}, {"another", "another", 11451, false},
+		{"shop", "shop", 11351, true}, {"catalog", "catalog", 11451, true},
+		{"duplicate", "shop", 11352, false}, {"another", "another", 11451, false},
 		{"sample", "", 11500, true},
 	} {
 		file := filepath.Join(dir, "profile.json")
@@ -85,7 +85,7 @@ func TestRegisterYAMLCheckout(t *testing.T) {
 	if err != nil || len(list) != 1 || list[0].Root != dir || list[0].Namespace != "sample" || list[0].Cluster != "veletta" {
 		t.Fatalf("registered checkouts: %v, %v", list, err)
 	}
-	for _, invalid := range []string{"routes: {api.fy.localhost: 3000}\n", "links: {site: https://othersample.localhost}\n", "tiltHostname: custom.sample.localhost\n", "readyResource: [api]\n", "---\nid: another\n"} {
+	for _, invalid := range []string{"routes: {api.shop.localhost: 3000}\n", "links: {site: https://othersample.localhost}\n", "tiltHostname: custom.sample.localhost\n", "readyResource: [api]\n", "---\nid: another\n"} {
 		if err := os.WriteFile(path, append(profile, invalid...), 0600); err != nil {
 			t.Fatal(err)
 		}

@@ -1,6 +1,6 @@
 # macOS menu bar
 
-A SwiftBar plugin displays the Veletta symbol and the number of active projects. With FY, Kannon and RedCarbon running, the count is 3. Stopping FY changes it to 2 and removes FY from the menu.
+A SwiftBar plugin displays the Veletta symbol and the number of active projects. With three projects running, the count is 3. Stopping one changes it to 2 and removes its submenu.
 
 The first menu item opens the Veletta dashboard overview, including when the count is zero. Each active project has a submenu labeled with its project ID. The first item opens that project's dashboard at `/projects/<id>`.
 

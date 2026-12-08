@@ -30,7 +30,7 @@ func TestUseSelectsWorktreeForCommandsAndPreservesOtherRepositories(t *testing.T
 		"api-server": {Path: ".", Marker: "go.mod", Resources: []string{"api", "worker"}},
 		"www":        {Path: "www", Resources: []string{"web"}},
 	}, Commands: map[string][]string{"probe": {"sh", "-c", `printf '%s\n%s' "$SATL_REPO_API_SERVER" "$SATL_REPO_WWW" > resolved`}}}
-	// Migrate the JSON-compatible YAML written by older FY preparations.
+	// Migrate the JSON-compatible YAML written by older project checkouts.
 	if err := os.WriteFile(filepath.Join(root, repositoryFile), []byte(`{"repositories":{"www":"/other/www"}}`), 0600); err != nil {
 		t.Fatal(err)
 	}

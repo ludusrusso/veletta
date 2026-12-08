@@ -13,12 +13,9 @@ chmod 700 "$state"
 
 die() { echo "Veletta platform: $*" >&2; exit 1; }
 k() { kubectl --kubeconfig "$admin" --context "$context" "$@"; }
-case "$#:${1:-}" in
-  0:) projects=(fy kannon redcarbon) ;;
-  1:fy|1:kannon|1:redcarbon) projects=("$1") ;;
-  *) die "usage: $0 [fy|kannon|redcarbon]" ;;
-esac
-
+for project in "$@"; do
+  [[ "$project" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || die "invalid namespace: $project"
+done
 
 clusters="$(kind get clusters)"
 if ! printf '%s\n' "$clusters" | grep -Fxq veletta; then
@@ -48,24 +45,25 @@ if ! matches "$manifest"; then
 fi
 k apply --server-side --force-conflicts -f "$manifest" >/dev/null
 k -n envoy-gateway-system rollout status deploy/envoy-gateway --timeout=5m
-# kubectl apply replaces the whole listener list on this Gateway CRD.
-# Rebuild fork listeners from the namespaces owned by the platform.
-forks="$(k get namespaces -l veletta.local/parent -o 'jsonpath={range .items[*]}{.metadata.name}{" "}{end}')"
-awk -v forks="$forks" '
-  /^    - name: fy$/ { capture=1 }
-  /^    - name: kannon$/ {
-    capture=0
-    count=split(forks, names, " ")
-    for (i=1; i<=count; i++) {
-      entry=template
-      gsub(/fy/, names[i], entry)
-      printf "%s", entry
-    }
-  }
-  capture { template=template $0 "\n" }
-  { print }
-' "$assets/gateway.yaml" > "$tmp/gateway.yaml"
-k apply -f "$tmp/gateway.yaml"
+# Rebuild the Gateway from managed namespaces (including existing forks)
+# and the roots being provisioned. A Gateway requires at least one listener.
+for project in "$@"; do
+  namespace="$(k get namespace "$project" --ignore-not-found \
+    -o 'jsonpath={.metadata.name}/{.metadata.labels.satl\.local/project}')"
+  [[ -z "$namespace" || "$namespace" == "$project/$project" ]] ||
+    die "existing namespace $project is not managed by Veletta"
+done
+owned="$(k get namespaces -l satl.local/project -o 'jsonpath={range .items[*]}{.metadata.name}{"\n"}{end}')"
+names="$(printf '%s\n' "$owned" "$@" | sed '/^$/d' | LC_ALL=C sort -u)"
+discovery_names="$(printf '%s\n' "$names" | sed '/^$/d; s/.*/,"&"/' | tr -d '\n')"
+sed "s/NAMESPACES/$discovery_names/" "$assets/gateway.yaml" | k apply -f -
+if [[ -n "$names" ]]; then
+  cp "$assets/project-gateway.yaml" "$tmp/gateway.yaml"
+  while IFS= read -r project; do
+    sed "s/PROJECT/$project/g" "$assets/listeners.yaml" >> "$tmp/gateway.yaml"
+  done <<< "$names"
+  k apply -f "$tmp/gateway.yaml"
+fi
 
 # Kind's kubelet serves a self-signed certificate. Scope the scrape exception
 # to the metrics-server deployment on this local cluster.
@@ -83,11 +81,7 @@ sed '/^        - --kubelet-use-node-status-port$/a\
 ' "$metrics" | k apply -f -
 
 ca="$(k config view --minify --flatten --raw -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')"
-for project in "${projects[@]}"; do
-  namespace="$(k get namespace "$project" --ignore-not-found \
-    -o 'jsonpath={.metadata.name}/{.metadata.labels.satl\.local/project}')"
-  [[ -z "$namespace" || "$namespace" == "$project/$project" ]] ||
-    die "existing namespace $project is not managed by Veletta"
+for project in "$@"; do
   sed "s/PROJECT/$project/g" "$assets/project.yaml" | k apply -f -
   token=
   for ((attempt=0; attempt<30; attempt++)); do
@@ -120,4 +114,6 @@ CONFIG
   mv -f "$tmp/$project.kubeconfig" "$state/$project.kubeconfig"
 done
 
-k -n envoy-gateway-system wait gateway/local-stack --for=condition=Programmed --timeout=5m
+if [[ -n "$names" ]]; then
+  k -n envoy-gateway-system wait gateway/local-stack --for=condition=Programmed --timeout=5m
+fi

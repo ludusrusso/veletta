@@ -1,0 +1,18 @@
+    - name: "PROJECT"
+      protocol: HTTP
+      port: 80
+      hostname: "PROJECT.localhost"
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels: { kubernetes.io/metadata.name: "PROJECT" }
+    - name: PROJECT-sub
+      protocol: HTTP
+      port: 80
+      hostname: "*.PROJECT.localhost"
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels: { kubernetes.io/metadata.name: "PROJECT" }

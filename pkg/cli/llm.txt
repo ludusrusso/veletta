@@ -16,8 +16,8 @@ services. If it fails, fix the change and rerun the check in the same stack.
    from the registry for PROJECT in all commands below.
 3. Run "vlt PROJECT start". For shared stacks, start waits for the resources
    listed in readyResources. On a dedicated cluster it waits for the Tilt API.
-4. Run the check defined by the project, for example "vlt kannon smoke" or
-   "vlt fy e2e". Custom commands run in the checkout root and propagate the
+4. Run the check defined by the project, for example "vlt PROJECT smoke" or
+   "vlt PROJECT e2e". Custom commands run in the checkout root and propagate the
    executable's exit code. Extra arguments follow the command name.
 
 ## Work on a different checkout
@@ -25,9 +25,9 @@ services. If it fails, fix the change and rerun the check in the same stack.
 For profiles with repositories, "vlt PROJECT use" lists the active checkout
 and affected Tilt resources for each repository. Example:
 
-    vlt kannon use kannon-ui /absolute/path/to/worktree
-    vlt kannon smoke
-    vlt kannon use kannon-ui --default
+    vlt PROJECT use web /absolute/path/to/worktree
+    vlt PROJECT smoke
+    vlt PROJECT use web --default
 
 A running stack reloads the selection. A stopped stack applies it on start.
 A failed deployment leaves the new path selected. Use --default to restore
@@ -40,7 +40,7 @@ Register a trusted checkout containing veletta.yaml and a Tiltfile with
 "vlt register PROFILE.yaml CHECKOUT". The registry lives in ~/.satl by
 default. SATL_HOME overrides the state directory.
 
-FY, Kannon and RedCarbon share the veletta Kind cluster in separate namespaces.
+Registered shared projects use separate namespaces in the veletta Kind cluster.
 "vlt setup" provisions this shared platform. Dedicated-cluster profiles
 declare their own cluster and Tilt port. Shared profiles default to cluster
 veletta and namespace PROJECT. Tilt uses https://tilt.PROJECT.localhost.
